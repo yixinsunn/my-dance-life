@@ -10,6 +10,8 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 sealed class ImportResult {
     data class Success(val videoId: Long, val storedName: String) : ImportResult()
@@ -43,13 +45,16 @@ class ImportUseCase(
         "${UUID.randomUUID()}.$extension"
     }
 ) {
+    private val importMutex = Mutex()
 
     suspend fun import(
         source: File,
         originalName: String,
         allowDuplicate: Boolean = false
-    ): ImportResult = withContext(Dispatchers.IO) {
-        importInternal(source, originalName, allowDuplicate)
+    ): ImportResult = importMutex.withLock {
+        withContext(Dispatchers.IO) {
+            importInternal(source, originalName, allowDuplicate)
+        }
     }
 
     private suspend fun importInternal(

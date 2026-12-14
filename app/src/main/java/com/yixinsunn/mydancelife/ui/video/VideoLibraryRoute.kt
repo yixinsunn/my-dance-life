@@ -53,13 +53,84 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flowOf
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.yixinsunn.mydancelife.data.DatabaseFactory
+import com.yixinsunn.mydancelife.data.RestoreResult
+import com.yixinsunn.mydancelife.domain.DatabaseRecoveryCoordinator
+import com.yixinsunn.mydancelife.ui.settings.RestoreAction
 
 @Composable
 fun VideoLibraryRoute() {
     val context = LocalContext.current
     val app = context.applicationContext as App
+    val healthy by app.databaseHealthy.collectAsState()
+    when (healthy) {
+        null -> Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("正在检查数据…")
+        }
+        false -> CorruptDatabaseRecoveryScreen(app)
+        true -> VideoLibraryContent(app)
+    }
+}
+
+@Composable
+private fun CorruptDatabaseRecoveryScreen(app: App) {
+    val scope = rememberCoroutineScope()
+    val backupDirectory = remember { File(app.filesDir, "backup") }
+    val hasBackup = remember { backupDirectory.listFiles()?.isNotEmpty() == true }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp)
+    ) {
+        Text("数据库已损坏", style = MaterialTheme.typography.titleLarge)
+        if (hasBackup) {
+            Text("可从最近的元数据备份恢复（视频文件本身不受影响）")
+            RestoreAction(
+                availability = RestoreGate.evaluate(
+                    databaseHealthy = false,
+                    videoCount = 0,
+                    hasBackup = true
+                ),
+                onRestore = {
+                    scope.launch {
+                        val result = DatabaseRecoveryCoordinator(
+                            deleteCorruptDatabase = {
+                                app.deleteDatabase(DatabaseFactory.DEFAULT_NAME)
+                            },
+                            openFreshDatabase = { app.database },
+                            backupDirectory = backupDirectory
+                        ).recover()
+                        if (result is RestoreResult.Success) {
+                            app.markDatabaseHealthy()
+                            app.requestMetadataExport()
+                        }
+                    }
+                }
+            )
+        } else {
+            Text("没有可用的元数据备份，无法恢复")
+        }
+    }
+}
+
+@Composable
+private fun VideoLibraryContent(app: App) {
+    val context = LocalContext.current
+    val databaseHealthy by app.databaseHealthy.collectAsState()
     val allVideosFlow = remember { app.database.videoDao().getAllFlow() }
     val allVideos by allVideosFlow.collectAsState(initial = emptyList())
     val albums by remember { app.database.albumDao().observeAll() }
@@ -146,11 +217,15 @@ fun VideoLibraryRoute() {
                             }
                         }
                     )
-                    coordinator.run(sources).collect { state ->
-                        batchState = state
-                        if (state.finished) {
-                            app.requestMetadataExport()
+                    try {
+                        coordinator.run(sources).collect { state ->
+                            batchState = state
+                            if (state.finished) {
+                                app.requestMetadataExport()
+                            }
                         }
+                    } finally {
+                        resolver.cleanup(sources)
                     }
                 }
             }
@@ -315,7 +390,7 @@ fun VideoLibraryRoute() {
         SettingsScreen(
             quarantineCount = QuarantineManager.list(quarantineDirectory).size,
             restoreAvailability = RestoreGate.evaluate(
-                databaseHealthy = app.databaseHealthy,
+                databaseHealthy = databaseHealthy,
                 videoCount = allVideos.size,
                 hasBackup = backupDirectory.listFiles()?.isNotEmpty() == true
             ),

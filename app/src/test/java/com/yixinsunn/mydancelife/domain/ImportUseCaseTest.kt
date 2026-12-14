@@ -4,6 +4,11 @@ import com.yixinsunn.mydancelife.data.RawVideoMetadata
 import com.yixinsunn.mydancelife.data.VideoEntity
 import com.yixinsunn.mydancelife.data.VideoFormat
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -147,6 +152,54 @@ class ImportUseCaseTest {
         useCase.import(source, "io-thread.mp4")
 
         assertNotEquals(callerThread, probeThread)
+    }
+
+    @Test
+    fun concurrentImportsOfSameFileAreSerializedSoOnlyOneSucceeds() = runBlocking {
+        val source = tempFolder.newFile("race.mp4").apply { writeBytes(ByteArray(1024)) }
+        val recorded = AtomicInteger(0)
+        val racingStore = object : ImportVideoStore {
+            override suspend fun findDuplicates(sizeBytes: Long, durationMs: Long): List<VideoEntity> {
+                delay(50)
+                return if (recorded.get() > 0) listOf(sampleVideo()) else emptyList()
+            }
+
+            override suspend fun record(
+                raw: RawVideoMetadata,
+                storedName: String,
+                originalName: String,
+                sizeBytes: Long,
+                mimeType: String,
+                codec: String,
+                importedAt: Long,
+                now: Long
+            ): Long {
+                recorded.incrementAndGet()
+                return 1L
+            }
+
+            override suspend fun updateThumbPath(videoId: Long, thumbPath: String) = Unit
+        }
+        val useCase = ImportUseCase(
+            videosDirectory = File(tempFolder.root, "race-videos"),
+            availableBytesProvider = { 1024L * megabyte },
+            store = racingStore,
+            probe = { VideoFormat("mp4", "video/avc") },
+            extractMetadata = { RawVideoMetadata(durationMs = 39_000, frameRate = 30.0, takenAtCandidate = 1000) },
+            importedAtProvider = { 10_000 },
+            now = { 20_000 },
+            storedNameFactory = { extension -> "race-stored.$extension" }
+        )
+
+        val results = coroutineScope {
+            val first = async(Dispatchers.Default) { useCase.import(source, "a.mp4") }
+            val second = async(Dispatchers.Default) { useCase.import(source, "b.mp4") }
+            listOf(first.await(), second.await())
+        }
+
+        assertEquals(1, recorded.get())
+        assertEquals(1, results.count { it is ImportResult.Success })
+        assertEquals(1, results.count { it is ImportResult.Duplicate })
     }
 
     private fun createUseCase(

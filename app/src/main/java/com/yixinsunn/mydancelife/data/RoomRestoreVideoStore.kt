@@ -1,6 +1,8 @@
 package com.yixinsunn.mydancelife.data
 
 import androidx.room.withTransaction
+import com.yixinsunn.mydancelife.domain.PlanPriority
+import com.yixinsunn.mydancelife.domain.PlanStatus
 
 class RoomRestoreVideoStore(
     private val database: AppDatabase
@@ -19,8 +21,8 @@ class RoomRestoreVideoStore(
                     id = video.id,
                     storedName = video.storedName,
                     originalName = video.originalName,
-                    durationMs = video.durationMs,
-                    sizeBytes = video.sizeBytes,
+                    durationMs = video.durationMs.coerceAtLeast(0L),
+                    sizeBytes = video.sizeBytes.coerceAtLeast(0L),
                     mimeType = video.mimeType,
                     codec = video.codec,
                     frameRate = video.frameRate,
@@ -63,13 +65,21 @@ class RoomRestoreVideoStore(
                 snapshot.plans.map {
                     PlanEntity(
                         it.id, it.title, it.detail, it.detailPlain,
-                        it.priority, it.status, it.sortOrder, it.completedAt
+                        priority = it.priority.takeIf { p -> p in validPriorities }
+                            ?: PlanPriority.MEDIUM.name,
+                        status = it.status.takeIf { s -> s in validStatuses }
+                            ?: PlanStatus.TODO.name,
+                        sortOrder = it.sortOrder.takeIf { v -> v.isFinite() } ?: 0.0,
+                        completedAt = it.completedAt?.takeIf { ts -> ts > 0L }
                     )
                 }
             )
             database.timelineNoteDao().insertAll(
                 snapshot.timelineNotes.map {
-                    TimelineNoteEntity(it.id, it.videoId, it.positionMs, it.content, it.createdAt, it.updatedAt)
+                    TimelineNoteEntity(
+                        it.id, it.videoId, it.positionMs.coerceAtLeast(0L),
+                        it.content, it.createdAt, it.updatedAt
+                    )
                 }
             )
             database.globalNoteDao().insertAll(
@@ -84,5 +94,10 @@ class RoomRestoreVideoStore(
                 snapshot.videoAlbums.map { VideoAlbumEntity(it.videoId, it.albumId) }
             )
         }
+    }
+
+    private companion object {
+        val validPriorities = setOf("HIGH", "MEDIUM", "LOW")
+        val validStatuses = setOf("TODO", "DOING", "DONE")
     }
 }

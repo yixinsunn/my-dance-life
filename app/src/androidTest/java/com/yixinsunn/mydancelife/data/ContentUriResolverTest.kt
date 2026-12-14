@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,5 +43,26 @@ class ContentUriResolverTest {
         val resolved = ContentUriResolver(context).resolve(listOf(missing))
 
         assertTrue(resolved.isEmpty())
+    }
+
+    @Test
+    fun cleanupDeletesResolvedCacheFiles() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val source = File(context.cacheDir, "cleanup-video.mp4").apply {
+            writeBytes(ByteArray(1024))
+        }
+        val uri = FileProvider.getUriForFile(
+            context,
+            "com.yixinsunn.mydancelife.debug.fileprovider",
+            source
+        )
+        val resolver = ContentUriResolver(context)
+        val resolved = resolver.resolve(listOf(uri))
+        assertTrue(resolved.first().file.exists())
+
+        val deleted = resolver.cleanup(resolved)
+
+        assertEquals(1, deleted)
+        assertFalse(resolved.first().file.exists())
     }
 }

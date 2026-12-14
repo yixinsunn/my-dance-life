@@ -17,6 +17,9 @@ class ContentUriResolver(private val context: Context) {
         }
     }
 
+    fun cleanup(sources: List<ImportSource>): Int =
+        sources.count { source -> source.file.exists() && source.file.delete() }
+
     private fun resolveOne(uri: Uri): ImportSource? {
         val displayName = queryDisplayName(uri)
             ?: "video-${UUID.randomUUID()}.mp4"

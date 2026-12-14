@@ -9,12 +9,14 @@ import com.yixinsunn.mydancelife.data.MetadataSnapshotFactory
 import com.yixinsunn.mydancelife.data.VideoExport
 import com.yixinsunn.mydancelife.data.ExportCadence
 import com.yixinsunn.mydancelife.domain.OrphanScanner
+import com.yixinsunn.mydancelife.domain.StartupCoordinator
 import com.yixinsunn.mydancelife.util.CrashLogger
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
 
 class App : Application() {
 
@@ -22,31 +24,43 @@ class App : Application() {
 
     val database by lazy { DatabaseFactory.create(this) }
 
-    @Volatile
-    var databaseHealthy: Boolean? = null
-        private set
+    val databaseHealthy = MutableStateFlow<Boolean?>(null)
 
     override fun onCreate() {
         super.onCreate()
         CrashLogger.install(File(filesDir, "logs"))
         applicationScope.launch {
-            databaseHealthy = IntegrityChecker.check(
-                getDatabasePath(DatabaseFactory.DEFAULT_NAME)
-            )
-            val knownVideos = database.videoDao().getAll().map { it.storedName }.toSet()
-            OrphanScanner.scan(
-                videosDirectory = File(filesDir, "videos"),
-                thumbnailsDirectory = File(filesDir, "thumbnails"),
-                knownVideoNames = knownVideos,
-                quarantineDirectory = File(filesDir, "quarantine")
-            )
-            if (ExportCadence.shouldExportToday(File(filesDir, "backup"), System.currentTimeMillis())) {
-                requestMetadataExport()
-            }
+            val healthy = StartupCoordinator(
+                integrityCheck = {
+                    IntegrityChecker.check(getDatabasePath(DatabaseFactory.DEFAULT_NAME))
+                },
+                loadKnownVideos = {
+                    database.videoDao().getAll().map { it.storedName }.toSet()
+                },
+                scanOrphans = { knownVideos ->
+                    OrphanScanner.scan(
+                        videosDirectory = File(filesDir, "videos"),
+                        thumbnailsDirectory = File(filesDir, "thumbnails"),
+                        knownVideoNames = knownVideos,
+                        quarantineDirectory = File(filesDir, "quarantine")
+                    )
+                },
+                exportIfNeeded = {
+                    if (ExportCadence.shouldExportToday(
+                            File(filesDir, "backup"),
+                            System.currentTimeMillis()
+                        )
+                    ) {
+                        requestMetadataExport()
+                    }
+                }
+            ).run()
+            databaseHealthy.value = healthy
         }
     }
 
     fun requestMetadataExport() {
+        if (databaseHealthy.value == false) return
         applicationScope.launch {
             val snapshot = MetadataSnapshotFactory.build(
                 database = database,
@@ -57,6 +71,6 @@ class App : Application() {
     }
 
     fun markDatabaseHealthy() {
-        databaseHealthy = true
+        databaseHealthy.value = true
     }
 }

@@ -74,6 +74,7 @@ import com.yixinsunn.mydancelife.domain.DurationFormatter
 import com.yixinsunn.mydancelife.domain.FramePositionCache
 import com.yixinsunn.mydancelife.domain.FrameStepPolicy
 import com.yixinsunn.mydancelife.domain.PlaybackSpeeds
+import com.yixinsunn.mydancelife.domain.PlayerPollingPolicy
 import com.yixinsunn.mydancelife.domain.SeekThrottle
 import com.yixinsunn.mydancelife.data.FramePreviewCache
 import com.yixinsunn.mydancelife.domain.SwipeSeekPolicy
@@ -185,7 +186,7 @@ fun PlayerScreen(
                 shownNoteIds.addAll(triggered.map { it.id })
                 bubbleQueue = bubbleQueue + triggered
             }
-            delay(200L)
+            delay(PlayerPollingPolicy.POLL_INTERVAL_MS)
         }
     }
 

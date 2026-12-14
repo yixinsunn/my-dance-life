@@ -61,3 +61,15 @@
 | P1-3 | 损坏 DB 启动→恢复无 E2E | ✅ 数据层闭环：新增 `CorruptDatabaseRecoveryTest`（损坏检测→RestoreGate→恢复进新库）；⚠️ 应用内损坏 DB 文件自动重建 Room 连接尚未实现，仍需处理 |
 | P1-4 | 并发/压力测试缺失 | ⏳ 未处理 |
 | P2 | Lint 3 warnings（dataExtractionRules / app_ready / 应用图标）、中文文案未资源化、无障碍/暗色未测、AlbumBrowseScreen 死代码、flaky 观察 | ⏳ 未处理 |
+
+## QA 第四轮修复记录（2026-12-14，P0/P1 收敛）
+
+| 优先级 | 问题 | 修复 | 测试证据 |
+|---|---|---|---|
+| P0-1 | 损坏 DB 启动崩溃（App.onCreate 无条件访问 DB）+ 恢复门禁非响应式 | 新增 `StartupCoordinator`（integrity 不通过时**跳过一切 DB 操作**）；`App.databaseHealthy` 改为 `MutableStateFlow`；`VideoLibraryRoute` 拆为 loading / 损坏恢复屏 / 正常内容；新增 `DatabaseRecoveryCoordinator`（删损坏库→新建连接→从备份恢复→标记健康） | `StartupCoordinatorTest`(2，JVM)、`DatabaseRecoveryCoordinatorTest`（先红后绿）、`AppLaunchTest` 适配 loading 等待 |
+| P0-2 | SAF 导入后 cacheDir 完整副本永不清理（每 500MB 视频留 500MB） | `ContentUriResolver.cleanup()`；`VideoLibraryRoute` 导入 `try/finally` 中清理（成功/失败/取消均清理） | `ContentUriResolverTest#cleanupDeletesResolvedCacheFiles`（先红后绿） |
+| P1-3 | 并发导入同一视频去重竞态（可能重复入库） | `ImportUseCase` 增加 `Mutex` 串行化导入 | JVM 竞态测试 `concurrentImportsOfSameFileAreSerializedSoOnlyOneSucceeds`（先红后绿） |
+| P1-4 | A-B 循环轮询 200ms，偏离设计 50ms | 新增 `PlayerPollingPolicy.POLL_INTERVAL_MS = 50L`，`PlayerScreen` 轮询改用该值 | `PlayerPollingPolicyTest` + `PlayerScreenTest`(19) 通过 |
+| P1-5 | 恢复 JSON 的非法枚举/负值/NaN 未校验 → 可致崩溃 | `RoomRestoreVideoStore` 恢复时消毒：priority/status 非法值回落默认、sortOrder NaN→0、completedAt≤0→null、duration/size/positionMs 负值归零 | `RestoreSanitizationTest`（先红后绿）+ `FullExportRestoreTest` 回归通过 |
+
+**仍未处理（记录）**：P1-6 release APK 构建/签名/审计（当前仅 debug）；P1-7 输入校验（超长文本、标签重名 UI 反馈、扩展名字符白名单）；P2：Lint 3 warnings、应用图标、文案资源化、无障碍/暗色、AlbumBrowseScreen 死代码、flaky 观察。
