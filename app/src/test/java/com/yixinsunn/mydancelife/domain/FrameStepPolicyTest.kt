@@ -32,4 +32,10 @@ class FrameStepPolicyTest {
     fun previousPositionNeverGoesBelowZero() {
         assertEquals(0L, FrameStepPolicy.previousPosition(20L, 33L))
     }
+
+    @Test
+    fun snapsPositionToNearestFrameBoundary() {
+        assertEquals(990L, FrameStepPolicy.snapToFrame(1_000L, 33L))
+        assertEquals(1_023L, FrameStepPolicy.snapToFrame(1_017L, 33L))
+    }
 }

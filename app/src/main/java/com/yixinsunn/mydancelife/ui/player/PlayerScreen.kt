@@ -46,6 +46,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import com.yixinsunn.mydancelife.domain.DurationFormatter
+import com.yixinsunn.mydancelife.domain.FramePositionCache
 import com.yixinsunn.mydancelife.domain.FrameStepPolicy
 import com.yixinsunn.mydancelife.domain.PlaybackSpeeds
 import com.yixinsunn.mydancelife.domain.SeekThrottle
@@ -74,6 +75,7 @@ fun PlayerScreen(
     val draggingState = rememberUpdatedState(isDragging)
     val seekThrottle = remember { SeekThrottle(intervalMs = 100L) }
     val frameStepMs = FrameStepPolicy.stepMs(frameRate)
+    val framePositionCache = remember { FramePositionCache(capacity = 10) }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -139,13 +141,14 @@ fun PlayerScreen(
                     enabled = frameStepMs != null,
                     onClick = {
                         player.pause()
-                        val target = FrameStepPolicy.previousPosition(
-                            player.currentPosition,
-                            frameStepMs!!
-                        )
+                        val current = player.currentPosition
+                        framePositionCache.push(current)
+                        val target = framePositionCache.previousBefore(current)
+                            ?: FrameStepPolicy.previousPosition(current, frameStepMs!!)
                         player.setSeekParameters(SeekParameters.EXACT)
                         player.seekTo(target)
                         positionMs = target
+                        framePositionCache.push(target)
                     }
                 ) {
                     Text("上一帧", color = Color.White)
@@ -154,6 +157,7 @@ fun PlayerScreen(
                     enabled = frameStepMs != null,
                     onClick = {
                         player.pause()
+                        framePositionCache.push(player.currentPosition)
                         val target = FrameStepPolicy.nextPosition(
                             player.currentPosition,
                             frameStepMs!!
@@ -161,6 +165,7 @@ fun PlayerScreen(
                         player.setSeekParameters(SeekParameters.EXACT)
                         player.seekTo(target)
                         positionMs = target
+                        framePositionCache.push(target)
                     }
                 ) {
                     Text("下一帧", color = Color.White)
@@ -201,7 +206,10 @@ fun PlayerScreen(
                 },
                 onValueChange = { fraction ->
                     isDragging = true
-                    positionMs = (fraction * durationMs).toLong()
+                    val rawPosition = (fraction * durationMs).toLong()
+                    positionMs = frameStepMs
+                        ?.let { step -> FrameStepPolicy.snapToFrame(rawPosition, step) }
+                        ?: rawPosition
                     if (seekThrottle.shouldSeek(SystemClock.elapsedRealtime())) {
                         player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
                         player.seekTo(positionMs)

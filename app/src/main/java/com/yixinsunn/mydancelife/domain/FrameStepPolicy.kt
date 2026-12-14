@@ -13,4 +13,7 @@ object FrameStepPolicy {
 
     fun previousPosition(currentMs: Long, stepMs: Long): Long =
         (currentMs - stepMs).coerceAtLeast(0L)
+
+    fun snapToFrame(positionMs: Long, stepMs: Long): Long =
+        ((positionMs.toDouble() / stepMs).roundToLong() * stepMs).coerceAtLeast(0L)
 }

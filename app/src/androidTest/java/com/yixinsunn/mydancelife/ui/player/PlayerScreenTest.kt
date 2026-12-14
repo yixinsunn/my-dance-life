@@ -15,6 +15,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -139,6 +140,33 @@ class PlayerScreenTest {
 
         composeRule.onNodeWithText("下一帧").assertIsNotEnabled()
         composeRule.onNodeWithText("上一帧").assertIsNotEnabled()
+    }
+
+    @Test
+    fun sliderLandsOnFrameBoundaryWhileDragging() {
+        val videoFile = copySampleVideo()
+        composeRule.setContent {
+            PlayerScreen(videoPath = videoFile.absolutePath, onBack = {}, frameRate = 30.0)
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("播放").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onNodeWithTag("player-time")
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.Text]
+                .joinToString { it.text }
+                .endsWith("/ 00:10")
+        }
+
+        composeRule.onNodeWithTag("player-slider").performSemanticsAction(
+            SemanticsActions.SetProgress
+        ) { setProgress ->
+            setProgress(0.5f)
+        }
+        composeRule.waitUntil(2_000) { positionMs() > 0L }
+
+        assertEquals(0L, positionMs() % 33L)
     }
 
     private fun positionMs(): Long =
