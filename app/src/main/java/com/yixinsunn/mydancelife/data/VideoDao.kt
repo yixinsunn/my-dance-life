@@ -15,6 +15,9 @@ interface VideoDao {
     @Query("SELECT * FROM videos ORDER BY takenAt DESC")
     suspend fun getAll(): List<VideoEntity>
 
+    @Query("SELECT * FROM videos WHERE sizeBytes = :sizeBytes AND durationMs = :durationMs")
+    suspend fun findBySizeAndDuration(sizeBytes: Long, durationMs: Long): List<VideoEntity>
+
     @Query("DELETE FROM videos WHERE id = :id")
     suspend fun deleteById(id: Long)
 }
