@@ -28,6 +28,7 @@ import com.yixinsunn.mydancelife.data.VideoEntity
 import com.yixinsunn.mydancelife.ui.import.BatchImportScreen
 import com.yixinsunn.mydancelife.ui.import.DedupeDialog
 import com.yixinsunn.mydancelife.ui.settings.QuarantineScreen
+import com.yixinsunn.mydancelife.ui.player.PlayerScreen
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
@@ -60,6 +61,7 @@ fun VideoLibraryRoute() {
 
     var batchState by remember { mutableStateOf<BatchUiState?>(null) }
     var pendingDelete by remember { mutableStateOf<VideoEntity?>(null) }
+    var playingVideo by remember { mutableStateOf<VideoEntity?>(null) }
     var showQuarantine by remember { mutableStateOf(false) }
     var quarantineEntries by remember { mutableStateOf(emptyList<String>()) }
     var pendingDuplicate by remember { mutableStateOf<ImportSource?>(null) }
@@ -105,7 +107,16 @@ fun VideoLibraryRoute() {
     val quarantineDirectory = remember { File(app.filesDir, "quarantine") }
     val backupDirectory = remember { File(app.filesDir, "backup") }
     val currentBatchState = batchState
-    if (showQuarantine) {
+    val currentPlayingVideo = playingVideo
+    if (currentPlayingVideo != null) {
+        PlayerScreen(
+            videoPath = File(
+                File(app.filesDir, "videos"),
+                currentPlayingVideo.storedName
+            ).absolutePath,
+            onBack = { playingVideo = null }
+        )
+    } else if (showQuarantine) {
         QuarantineScreen(
             entries = quarantineEntries,
             onClear = {
@@ -134,7 +145,9 @@ fun VideoLibraryRoute() {
                 )
             },
             onImport = { launcher.launch(arrayOf("video/*")) },
-            onVideoClick = {},
+            onVideoClick = { videoId ->
+                playingVideo = videos.find { it.id == videoId }
+            },
             onVideoLongClick = { videoId ->
                 pendingDelete = videos.find { it.id == videoId }
             },

@@ -1,0 +1,56 @@
+package com.yixinsunn.mydancelife.ui.player
+
+import android.content.Context
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class PlayerScreenTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun playPauseTogglesAndBackReportsClick() {
+        val videoFile = copySampleVideo()
+        var backClicked = false
+        composeRule.setContent {
+            PlayerScreen(
+                videoPath = videoFile.absolutePath,
+                onBack = { backClicked = true }
+            )
+        }
+
+        composeRule.onNodeWithText("播放").assertIsDisplayed()
+        composeRule.onNodeWithText("播放").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("暂停").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("暂停").assertIsDisplayed()
+
+        composeRule.onNodeWithText("返回").performClick()
+
+        assertTrue(backClicked)
+    }
+
+    private fun copySampleVideo(): File {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val assets = InstrumentationRegistry.getInstrumentation().context.assets
+        val target = File(context.cacheDir, "player-test.mp4")
+        assets.open("sample.mp4").use { input ->
+            target.outputStream().use { output -> input.copyTo(output) }
+        }
+        return target
+    }
+}
