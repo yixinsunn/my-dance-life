@@ -41,3 +41,13 @@
 | P1 | 路由级 E2E（SAF→导入→列表、搜索→播放器定位、详情编辑→DB） | ⏳ 未处理（记录待后续） |
 | P1 | 真机 force-stop 持久化、并发压力测试、损坏 DB 启动→恢复 E2E | ⏳ 未处理（记录待后续） |
 | P0 | M0 C01–C04 性能 spike、C24/C37/C55/C60 手工验收 | ⏳ 需多规格素材与真机人工操作 |
+
+## 用户反馈修复记录（2026-12-14 第二轮）
+
+| 问题 | 根因 | 修复 | 测试 |
+|---|---|---|---|
+| 视频长宽比不适配时被拉伸 | SurfaceView `fillMaxSize` 无比例约束 | `PlayerScreen` 监听 `onVideoSizeChanged` 计算源比例；`BoxWithConstraints` 内按容器比例选择铺满宽/高并保持比例居中 | `PlayerScreenTest#videoSurfaceFitsOriginalAspectRatioInsteadOfStretching` |
+| 练习计划优先级/完成度文字被按钮挤占 | 单行 Row 内 4 个操作按钮挤占文字列 | `PlanScreen` 改为两行布局：上行标题+优先级/状态独占宽度，下行可滚动操作按钮 | `PlanScreenTest#priorityAndStatusTextAreNotSqueezedByActionButtons` |
+| 时间轴笔记编辑/删除 UI、详情页笔记列表入口缺失 | 仅数据层支持 | `PlayerScreen` 新增「笔记列表」弹窗（编辑/删除）；`VideoDetailScreen` 新增「时间轴笔记」区展示 | `PlayerScreenTest#noteListAllowsEditingAndDeletingNotes`、`VideoDetailScreenTest#rendersTimelineNotesSection` |
+
+**仍未处理（记录）**：路由级 E2E、真机 force-stop 持久化、并发压测、损坏 DB 启动→恢复 E2E、M0 spike（C01–C04）与 C24/C37/C55/C60 手工验收。

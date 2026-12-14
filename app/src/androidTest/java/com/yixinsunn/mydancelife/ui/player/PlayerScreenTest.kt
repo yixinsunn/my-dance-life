@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -379,6 +380,65 @@ class PlayerScreenTest {
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText("播放失败：视频无法播放").fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    @Test
+    fun videoSurfaceFitsOriginalAspectRatioInsteadOfStretching() {
+        val videoFile = copySampleVideo()
+        composeRule.setContent {
+            PlayerScreen(videoPath = videoFile.absolutePath, onBack = {})
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("播放").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitUntil(5_000) {
+            val bounds = composeRule.onNodeWithTag("video-surface")
+                .fetchSemanticsNode().boundsInRoot
+            bounds.height > 0f && bounds.width / bounds.height > 1.5f
+        }
+
+        val bounds = composeRule.onNodeWithTag("video-surface")
+            .fetchSemanticsNode().boundsInRoot
+        val ratio = bounds.width / bounds.height
+
+        assertTrue("实际比例应接近 16:9，当前=$ratio", ratio in 1.6f..1.95f)
+    }
+
+    @Test
+    fun noteListAllowsEditingAndDeletingNotes() {
+        val videoFile = copySampleVideo()
+        var updatedNote: TimelineNote? = null
+        var updatedContent = ""
+        var deletedNoteId = 0L
+        composeRule.setContent {
+            PlayerScreen(
+                videoPath = videoFile.absolutePath,
+                onBack = {},
+                timelineNotes = listOf(
+                    TimelineNote(id = 1, videoId = 1, positionMs = 39_000, content = "旧笔记")
+                ),
+                onUpdateNote = { note, content ->
+                    updatedNote = note
+                    updatedContent = content
+                },
+                onDeleteNote = { note -> deletedNoteId = note.id }
+            )
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("播放").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithText("笔记列表").performClick()
+        composeRule.onNodeWithText("旧笔记").assertIsDisplayed()
+        composeRule.onNodeWithText("编辑").performClick()
+        composeRule.onNodeWithTag("note-edit-input").performTextReplacement("新笔记")
+        composeRule.onNodeWithText("保存").performClick()
+        assertEquals(1L, updatedNote?.id)
+        assertEquals("新笔记", updatedContent)
+
+        composeRule.onNodeWithText("笔记列表").performClick()
+        composeRule.onNodeWithText("删除").performClick()
+        assertEquals(1L, deletedNoteId)
     }
 
     private fun positionMs(): Long =

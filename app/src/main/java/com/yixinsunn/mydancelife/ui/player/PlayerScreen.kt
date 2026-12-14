@@ -10,12 +10,15 @@ import android.view.SurfaceView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.offset
@@ -59,6 +62,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
@@ -91,6 +95,8 @@ fun PlayerScreen(
     timelineNotes: List<TimelineNote> = emptyList(),
     onDelete: (() -> Unit)? = null,
     onCreateNote: ((positionMs: Long, content: String) -> Unit)? = null,
+    onUpdateNote: ((TimelineNote, String) -> Unit)? = null,
+    onDeleteNote: ((TimelineNote) -> Unit)? = null,
     startPositionMs: Long = 0L,
     autoPlay: Boolean = false
 ) {
@@ -114,10 +120,14 @@ fun PlayerScreen(
     var bubbleQueue by remember { mutableStateOf<List<TimelineNote>>(emptyList()) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showNoteDialog by remember { mutableStateOf(false) }
+    var showNoteList by remember { mutableStateOf(false) }
+    var editingNote by remember { mutableStateOf<TimelineNote?>(null) }
+    var editNoteText by remember { mutableStateOf("") }
     var noteDraft by remember { mutableStateOf("") }
     var notePositionMs by remember { mutableLongStateOf(0L) }
     var framePreview by remember { mutableStateOf<Bitmap?>(null) }
     var playbackError by remember { mutableStateOf<String?>(null) }
+    var videoAspectRatio by remember { mutableFloatStateOf(1f) }
     val uiScope = rememberCoroutineScope()
     var loopEnabled by remember { mutableStateOf(false) }
     var snapAToKeyframe by remember { mutableStateOf(false) }
@@ -139,6 +149,14 @@ fun PlayerScreen(
 
             override fun onPlayerError(error: PlaybackException) {
                 playbackError = "播放失败：视频无法播放"
+            }
+
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                val width = videoSize.width
+                val height = videoSize.height
+                if (width > 0 && height > 0) {
+                    videoAspectRatio = (width * videoSize.pixelWidthHeightRatio) / height
+                }
             }
         }
         player.addListener(listener)
@@ -200,18 +218,32 @@ fun PlayerScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(Color.Black),
+        contentAlignment = Alignment.Center
     ) {
-        AndroidView(
-            factory = { viewContext ->
-                SurfaceView(viewContext).also { surfaceView ->
-                    player.setVideoSurfaceView(surfaceView)
-                }
-            },
-            modifier = Modifier
-                .fillMaxSize()
-                .testTag("video-surface")
-                .pointerInput(durationMs) {
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            val containerRatio = maxWidth.value / maxHeight.value
+            val surfaceModifier = if (videoAspectRatio >= containerRatio) {
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(videoAspectRatio)
+            } else {
+                Modifier
+                    .fillMaxHeight()
+                    .aspectRatio(videoAspectRatio)
+            }
+            AndroidView(
+                factory = { viewContext ->
+                    SurfaceView(viewContext).also { surfaceView ->
+                        player.setVideoSurfaceView(surfaceView)
+                    }
+                },
+                modifier = surfaceModifier
+                    .testTag("video-surface")
+                    .pointerInput(durationMs) {
                     var accumulatedDrag = 0f
                     detectHorizontalDragGestures(
                         onDragStart = {
@@ -239,8 +271,9 @@ fun PlayerScreen(
                         },
                         onDragCancel = { swipePreviewMs = null }
                     )
-                }
-        )
+                    }
+            )
+        }
         framePreview?.let { bitmap ->
             Image(
                 bitmap = bitmap.asImageBitmap(),
@@ -493,6 +526,11 @@ fun PlayerScreen(
                         Text("打笔记")
                     }
                 }
+                if (timelineNotes.isNotEmpty()) {
+                    TextButton(onClick = { showNoteList = true }) {
+                        Text("笔记列表")
+                    }
+                }
             }
         }
     }
@@ -534,6 +572,64 @@ fun PlayerScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showNoteDialog = false }) { Text("取消") }
+            }
+        )
+    }
+
+    if (showNoteList) {
+        AlertDialog(
+            onDismissRequest = { showNoteList = false },
+            title = { Text("时间轴笔记") },
+            text = {
+                Column {
+                    timelineNotes.forEach { note ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(DurationFormatter.format(note.positionMs))
+                                Text(note.content)
+                            }
+                            if (onUpdateNote != null) {
+                                TextButton(onClick = {
+                                    editingNote = note
+                                    editNoteText = note.content
+                                    showNoteList = false
+                                }) { Text("编辑") }
+                            }
+                            if (onDeleteNote != null) {
+                                TextButton(onClick = { onDeleteNote(note) }) { Text("删除") }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showNoteList = false }) { Text("关闭") }
+            }
+        )
+    }
+
+    editingNote?.let { note ->
+        AlertDialog(
+            onDismissRequest = { editingNote = null },
+            title = { Text("编辑笔记") },
+            text = {
+                OutlinedTextField(
+                    value = editNoteText,
+                    onValueChange = { editNoteText = it },
+                    modifier = Modifier.testTag("note-edit-input")
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = editNoteText.isNotBlank(),
+                    onClick = {
+                        onUpdateNote?.invoke(note, editNoteText)
+                        editingNote = null
+                    }
+                ) { Text("保存") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingNote = null }) { Text("取消") }
             }
         )
     }

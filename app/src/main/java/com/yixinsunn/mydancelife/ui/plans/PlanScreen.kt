@@ -1,6 +1,7 @@
 package com.yixinsunn.mydancelife.ui.plans
 
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -67,10 +69,8 @@ fun PlanScreen(
             LazyColumn {
                 items(plans, key = { it.id }) { plan ->
                     var dragY by remember { mutableFloatStateOf(0f) }
-                    Row(
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = "≡",
                             modifier = Modifier
@@ -108,6 +108,8 @@ fun PlanScreen(
                                 Text(plan.status.label)
                             }
                         }
+                        }
+                        Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
                         TextButton(
                             onClick = {
                                 val next = when (plan.priority) {
@@ -141,6 +143,7 @@ fun PlanScreen(
                         }
                         TextButton(onClick = { onDelete(plan.id) }) {
                             Text("删除")
+                        }
                         }
                     }
                 }

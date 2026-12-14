@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.yixinsunn.mydancelife.domain.Album
 import com.yixinsunn.mydancelife.domain.Tag
+import com.yixinsunn.mydancelife.domain.TimelineNote
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -127,5 +128,23 @@ class VideoDetailScreenTest {
         composeRule.onNodeWithText("新建标签").performClick()
 
         assertEquals("hiphop", createdName)
+    }
+
+    @Test
+    fun rendersTimelineNotesSection() {
+        composeRule.setContent {
+            VideoDetailScreen(
+                detail = detail.copy(
+                    timelineNotes = listOf(
+                        TimelineNote(id = 1, videoId = 1, positionMs = 39_000, content = "没接住")
+                    )
+                ),
+                onBack = {},
+                onPlay = {}
+            )
+        }
+
+        composeRule.onNodeWithText("时间轴笔记").assertIsDisplayed()
+        composeRule.onNodeWithText("没接住").assertIsDisplayed()
     }
 }

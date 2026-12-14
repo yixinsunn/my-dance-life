@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.yixinsunn.mydancelife.domain.Album
 import com.yixinsunn.mydancelife.domain.DurationFormatter
 import com.yixinsunn.mydancelife.domain.Tag
+import com.yixinsunn.mydancelife.domain.TimelineNote
 import com.yixinsunn.mydancelife.domain.RichTextModel
 import com.yixinsunn.mydancelife.ui.video.VideoThumbnail
 import com.yixinsunn.mydancelife.ui.editor.GlobalNoteEditor
@@ -40,7 +41,8 @@ data class VideoDetailUi(
     val thumbPath: String?,
     val tags: List<Tag>,
     val albums: List<Album>,
-    val globalNoteText: String
+    val globalNoteText: String,
+    val timelineNotes: List<TimelineNote> = emptyList()
 )
 
 @Composable
@@ -120,6 +122,19 @@ fun VideoDetailScreen(
         )
         TextButton(onClick = { showNoteDialog = true }) {
             Text("编辑全局笔记")
+        }
+
+        Text("时间轴笔记", style = MaterialTheme.typography.titleSmall)
+        if (detail.timelineNotes.isEmpty()) {
+            Text("暂无时间轴笔记")
+        } else {
+            detail.timelineNotes.forEach { note ->
+                Row {
+                    Text(DurationFormatter.format(note.positionMs))
+                    Text(" · ")
+                    Text(note.content)
+                }
+            }
         }
 
         Button(onClick = onPlay) {

@@ -14,6 +14,7 @@ import com.yixinsunn.mydancelife.domain.PlanPriority
 import com.yixinsunn.mydancelife.domain.PlanStatus
 import com.yixinsunn.mydancelife.domain.RichTextModel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -143,5 +144,28 @@ class PlanScreenTest {
         assertEquals(1L, updatedId)
         assertEquals("新标题", updatedTitle)
         assertEquals("新详情", updatedDetail)
+    }
+
+    @Test
+    fun priorityAndStatusTextAreNotSqueezedByActionButtons() {
+        composeRule.setContent {
+            PlanScreen(
+                plans = listOf(planA),
+                onCreate = {},
+                onPriorityChange = { _, _ -> },
+                onStatusChange = { _, _ -> },
+                onReorder = {},
+                onDelete = {},
+                onUpdate = { _, _, _ -> }
+            )
+        }
+
+        val statusBounds = composeRule.onNodeWithText("待办").fetchSemanticsNode().boundsInRoot
+        val actionBounds = composeRule.onNodeWithText("标记完成").fetchSemanticsNode().boundsInRoot
+
+        assertTrue(
+            "操作按钮应位于文字下方而非同行挤压，statusBottom=${statusBounds.bottom}, actionTop=${actionBounds.top}",
+            actionBounds.top >= statusBounds.bottom - 1f
+        )
     }
 }

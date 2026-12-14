@@ -189,6 +189,19 @@ fun VideoLibraryRoute() {
                     )
                 }
             },
+            onUpdateNote = { note, content ->
+                scope.launch {
+                    timelineNoteUseCase.update(
+                        noteId = note.id,
+                        videoId = currentPlayingVideo.id,
+                        positionMs = note.positionMs,
+                        content = content
+                    )
+                }
+            },
+            onDeleteNote = { note ->
+                scope.launch { timelineNoteUseCase.delete(note.id) }
+            },
             onDelete = {
                 scope.launch {
                     deleteUseCase.delete(currentPlayingVideo.id)
@@ -208,6 +221,9 @@ fun VideoLibraryRoute() {
         val detailGlobalNote by remember(currentSelectedVideo.id) {
             app.database.globalNoteDao().observeForVideo(currentSelectedVideo.id)
         }.collectAsState(initial = null)
+        val detailTimelineNotes by remember(currentSelectedVideo.id) {
+            timelineNoteRepository.observe(currentSelectedVideo.id)
+        }.collectAsState(initial = emptyList())
         var detailImagePath by remember(currentSelectedVideo.id) {
             mutableStateOf(currentSelectedVideo.thumbPath)
         }
@@ -232,7 +248,8 @@ fun VideoLibraryRoute() {
                 albums = detailAlbums.map { Album(it.id, it.name, it.parentId, it.sortOrder) },
                 globalNoteText = detailGlobalNote?.content
                     ?.let { RichTextHtml.fromHtml(it).text }
-                    .orEmpty()
+                    .orEmpty(),
+                timelineNotes = detailTimelineNotes
             ),
             allTags = allTags.map { Tag(it.id, it.name) },
             allAlbums = albums.map { Album(it.id, it.name, it.parentId, it.sortOrder) },
