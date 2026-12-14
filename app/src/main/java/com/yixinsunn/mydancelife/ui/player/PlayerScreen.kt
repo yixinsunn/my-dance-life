@@ -73,6 +73,7 @@ import com.yixinsunn.mydancelife.domain.BubbleTriggerPolicy
 import com.yixinsunn.mydancelife.domain.DurationFormatter
 import com.yixinsunn.mydancelife.domain.FramePositionCache
 import com.yixinsunn.mydancelife.domain.FrameStepPolicy
+import com.yixinsunn.mydancelife.domain.InputLimits
 import com.yixinsunn.mydancelife.domain.PlaybackSpeeds
 import com.yixinsunn.mydancelife.domain.PlayerPollingPolicy
 import com.yixinsunn.mydancelife.domain.SeekThrottle
@@ -557,12 +558,17 @@ fun PlayerScreen(
                     value = noteDraft,
                     onValueChange = { noteDraft = it },
                     label = { Text("笔记内容") },
+                    isError = noteDraft.length > InputLimits.TIMELINE_NOTE_MAX_LENGTH,
+                    supportingText = {
+                        Text("${noteDraft.length}/${InputLimits.TIMELINE_NOTE_MAX_LENGTH}")
+                    },
                     modifier = Modifier.testTag("note-input")
                 )
             },
             confirmButton = {
                 TextButton(
-                    enabled = noteDraft.isNotBlank(),
+                    enabled = noteDraft.isNotBlank() &&
+                        noteDraft.length <= InputLimits.TIMELINE_NOTE_MAX_LENGTH,
                     onClick = {
                         onCreateNote?.invoke(notePositionMs, noteDraft)
                         showNoteDialog = false
@@ -617,12 +623,17 @@ fun PlayerScreen(
                 OutlinedTextField(
                     value = editNoteText,
                     onValueChange = { editNoteText = it },
+                    isError = editNoteText.length > InputLimits.TIMELINE_NOTE_MAX_LENGTH,
+                    supportingText = {
+                        Text("${editNoteText.length}/${InputLimits.TIMELINE_NOTE_MAX_LENGTH}")
+                    },
                     modifier = Modifier.testTag("note-edit-input")
                 )
             },
             confirmButton = {
                 TextButton(
-                    enabled = editNoteText.isNotBlank(),
+                    enabled = editNoteText.isNotBlank() &&
+                        editNoteText.length <= InputLimits.TIMELINE_NOTE_MAX_LENGTH,
                     onClick = {
                         onUpdateNote?.invoke(note, editNoteText)
                         editingNote = null

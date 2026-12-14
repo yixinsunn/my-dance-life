@@ -23,10 +23,12 @@ class ContentUriResolver(private val context: Context) {
     private fun resolveOne(uri: Uri): ImportSource? {
         val displayName = queryDisplayName(uri)
             ?: "video-${UUID.randomUUID()}.mp4"
-        val extension = displayName
+        val rawExtension = displayName
             .substringAfterLast('.', "")
-            .takeIf { it.isNotBlank() }
-            ?: "mp4"
+            .lowercase()
+        val extension = rawExtension
+            .takeIf { SAFE_EXTENSION.matches(it) }
+            ?: if (rawExtension.isBlank()) "mp4" else "bin"
         val cacheFile = File(context.cacheDir, "import-${UUID.randomUUID()}.$extension")
         val copied = context.contentResolver.openInputStream(uri)?.use { input ->
             cacheFile.outputStream().use { output ->
@@ -47,4 +49,8 @@ class ContentUriResolver(private val context: Context) {
         )?.use { cursor ->
             if (cursor.moveToFirst()) cursor.getString(0) else null
         }
+
+    private companion object {
+        val SAFE_EXTENSION = Regex("[a-z0-9]{1,8}")
+    }
 }

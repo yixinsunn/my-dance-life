@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.yixinsunn.mydancelife.domain.Album
 import com.yixinsunn.mydancelife.domain.DurationFormatter
+import com.yixinsunn.mydancelife.domain.InputLimits
 import com.yixinsunn.mydancelife.domain.Tag
 import com.yixinsunn.mydancelife.domain.TimelineNote
 import com.yixinsunn.mydancelife.domain.RichTextModel
@@ -58,7 +59,8 @@ fun VideoDetailScreen(
     onAddToAlbum: (Long) -> Unit = {},
     onRemoveFromAlbum: (Long) -> Unit = {},
     onSaveGlobalNote: suspend (RichTextModel) -> Unit = {},
-    onCreateTag: (String) -> Unit = {}
+    onCreateTag: (String) -> Unit = {},
+    tagFeedback: String? = null
 ) {
     var showTagDialog by remember { mutableStateOf(false) }
     var showAlbumDialog by remember { mutableStateOf(false) }
@@ -162,10 +164,21 @@ fun VideoDetailScreen(
                         value = newTagName,
                         onValueChange = { newTagName = it },
                         label = { Text("新标签名") },
+                        isError = newTagName.length > InputLimits.NAME_MAX_LENGTH,
+                        supportingText = {
+                            Text("${newTagName.length}/${InputLimits.NAME_MAX_LENGTH}")
+                        },
                         modifier = Modifier.testTag("new-tag-input")
                     )
+                    if (tagFeedback != null) {
+                        Text(
+                            text = tagFeedback,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                     TextButton(
-                        enabled = newTagName.isNotBlank(),
+                        enabled = newTagName.isNotBlank() &&
+                            newTagName.length <= InputLimits.NAME_MAX_LENGTH,
                         onClick = {
                             onCreateTag(newTagName.trim())
                             newTagName = ""

@@ -65,4 +65,22 @@ class ContentUriResolverTest {
         assertEquals(1, deleted)
         assertFalse(resolved.first().file.exists())
     }
+
+    @Test
+    fun sanitizesUnsafelyNamespacedExtensionBeforeCreatingCacheFile() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val source = File(context.cacheDir, "picked.mp4;bad").apply {
+            writeBytes(ByteArray(1024))
+        }
+        val uri = FileProvider.getUriForFile(
+            context,
+            "com.yixinsunn.mydancelife.debug.fileprovider",
+            source
+        )
+
+        val resolved = ContentUriResolver(context).resolve(listOf(uri))
+
+        assertEquals(1, resolved.size)
+        assertEquals("bin", resolved.first().file.extension)
+    }
 }

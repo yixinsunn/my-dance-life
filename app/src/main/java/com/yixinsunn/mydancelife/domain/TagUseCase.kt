@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.map
 sealed class TagMutationResult {
     data class Success(val id: Long) : TagMutationResult()
     data object NameConflict : TagMutationResult()
+    data object InvalidName : TagMutationResult()
 }
 
 class TagUseCase(
@@ -24,16 +25,19 @@ class TagUseCase(
         }
 
     suspend fun create(name: String): TagMutationResult {
-        if (dao.getByName(name) != null) return TagMutationResult.NameConflict
+        val normalized = InputValidation.trimmedNameOrNull(name)
+            ?: return TagMutationResult.InvalidName
+        if (dao.getByName(normalized) != null) return TagMutationResult.NameConflict
         return TagMutationResult.Success(
-            dao.insert(TagEntity(name = name, createdAt = now()))
+            dao.insert(TagEntity(name = normalized, createdAt = now()))
         )
     }
 
     suspend fun rename(id: Long, name: String): Boolean {
-        val existing = dao.getByName(name)
+        val normalized = InputValidation.trimmedNameOrNull(name) ?: return false
+        val existing = dao.getByName(normalized)
         if (existing != null && existing.id != id) return false
-        dao.rename(id, name)
+        dao.rename(id, normalized)
         return true
     }
 

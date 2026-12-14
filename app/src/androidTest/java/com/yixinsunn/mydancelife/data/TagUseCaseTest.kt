@@ -59,6 +59,14 @@ class TagUseCaseTest {
     }
 
     @Test
+    fun rejectsBlankAndOverlongTagNames() = runBlocking {
+        useCase.create("   ")
+        useCase.create("x".repeat(101))
+
+        assertTrue(useCase.observeAll().first().isEmpty())
+    }
+
+    @Test
     fun deletingTagCascadesVideoRelations() = runBlocking {
         val videoId = database.videoDao().insert(sampleVideo("v1", 1))
         val tagId = (useCase.create("popping") as TagMutationResult.Success).id

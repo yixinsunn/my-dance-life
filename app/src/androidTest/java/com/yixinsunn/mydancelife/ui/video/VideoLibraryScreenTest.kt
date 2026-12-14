@@ -1,6 +1,7 @@
 package com.yixinsunn.mydancelife.ui.video
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.longClick
 import com.yixinsunn.mydancelife.domain.VideoListItem
 import com.yixinsunn.mydancelife.domain.Album
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -171,5 +173,25 @@ class VideoLibraryScreenTest {
         composeRule.onNodeWithText("删除").performClick()
         composeRule.onNodeWithText("连同子相簿").performClick()
         assertEquals(true, deletedRecursive)
+    }
+
+    @Test
+    fun overlongAlbumNameCannotBeCreated() {
+        var createdName: String? = null
+        composeRule.setContent {
+            VideoLibraryScreen(
+                items = emptyList(),
+                onImport = {},
+                onVideoClick = {},
+                onCreateAlbum = { name, _ -> createdName = name }
+            )
+        }
+
+        composeRule.onNodeWithText("新建相簿").performClick()
+        composeRule.onNodeWithTag("album-name-input").performTextInput("x".repeat(101))
+
+        composeRule.onNodeWithText("101/100").assertExists()
+        composeRule.onNodeWithText("保存").assertIsNotEnabled()
+        assertNull(createdName)
     }
 }

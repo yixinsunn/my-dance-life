@@ -302,6 +302,9 @@ private fun VideoLibraryContent(app: App) {
         var detailImagePath by remember(currentSelectedVideo.id) {
             mutableStateOf(currentSelectedVideo.thumbPath)
         }
+        var detailTagFeedback by remember(currentSelectedVideo.id) {
+            mutableStateOf<String?>(null)
+        }
         LaunchedEffect(currentSelectedVideo.id) {
             detailImagePath = withContext(Dispatchers.IO) {
                 detailFrameLoader.loadOrGenerate(
@@ -352,11 +355,17 @@ private fun VideoLibraryContent(app: App) {
             onCreateTag = { name ->
                 scope.launch {
                     val result = tagUseCase.create(name)
-                    if (result is TagMutationResult.Success) {
-                        tagUseCase.addTagToVideo(currentSelectedVideo.id, result.id)
+                    detailTagFeedback = when (result) {
+                        is TagMutationResult.Success -> {
+                            tagUseCase.addTagToVideo(currentSelectedVideo.id, result.id)
+                            null
+                        }
+                        TagMutationResult.NameConflict -> "标签已存在"
+                        TagMutationResult.InvalidName -> "标签名需为 1–100 个字符"
                     }
                 }
-            }
+            },
+            tagFeedback = detailTagFeedback
         )
     } else if (showSearch) {
         VideoSearchScreen(

@@ -10,6 +10,7 @@ import com.yixinsunn.mydancelife.domain.RichTextSpan
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -59,6 +60,16 @@ class GlobalNoteUseCaseTest {
             .query("SELECT COUNT(*) FROM global_notes")
             .use { it.moveToFirst(); it.getInt(0) })
         assertEquals("新总结", useCase.load(1).text)
+    }
+
+    @Test
+    fun rejectsOverlongGlobalNote() = runBlocking {
+        database.videoDao().insert(sampleVideo())
+        val useCase = GlobalNoteUseCase(dao = database.globalNoteDao())
+
+        useCase.save(videoId = 1, model = RichTextModel("x".repeat(10_001), emptyList()))
+
+        assertNull(database.globalNoteDao().getForVideo(1))
     }
 
     private fun sampleVideo() = VideoEntity(

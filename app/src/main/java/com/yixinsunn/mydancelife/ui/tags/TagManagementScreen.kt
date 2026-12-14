@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.yixinsunn.mydancelife.domain.InputLimits
 import com.yixinsunn.mydancelife.domain.Tag
 
 @Composable
@@ -30,7 +31,8 @@ fun TagManagementScreen(
     onCreate: (String) -> Unit,
     onRename: (Long, String) -> Unit,
     onDelete: (Long) -> Unit,
-    onBack: () -> Unit = {}
+    onBack: () -> Unit = {},
+    feedbackMessage: String? = null
 ) {
     var newTagName by remember { mutableStateOf("") }
     var renamingTag by remember { mutableStateOf<Tag?>(null) }
@@ -49,12 +51,17 @@ fun TagManagementScreen(
                 value = newTagName,
                 onValueChange = { newTagName = it },
                 label = { Text("标签名") },
+                isError = newTagName.length > InputLimits.NAME_MAX_LENGTH,
+                supportingText = {
+                    Text("${newTagName.length}/${InputLimits.NAME_MAX_LENGTH}")
+                },
                 modifier = Modifier
                     .weight(1f)
                     .testTag("tag-name-input")
             )
             Button(
-                enabled = newTagName.isNotBlank(),
+                enabled = newTagName.isNotBlank() &&
+                    newTagName.length <= InputLimits.NAME_MAX_LENGTH,
                 onClick = {
                     onCreate(newTagName.trim())
                     newTagName = ""
@@ -62,6 +69,13 @@ fun TagManagementScreen(
             ) {
                 Text("新建标签")
             }
+        }
+        if (feedbackMessage != null) {
+            Text(
+                text = feedbackMessage,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 4.dp)
+            )
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             items(tags, key = { it.id }) { tag ->
@@ -92,12 +106,17 @@ fun TagManagementScreen(
                 OutlinedTextField(
                     value = renameDraft,
                     onValueChange = { renameDraft = it },
+                    isError = renameDraft.length > InputLimits.NAME_MAX_LENGTH,
+                    supportingText = {
+                        Text("${renameDraft.length}/${InputLimits.NAME_MAX_LENGTH}")
+                    },
                     modifier = Modifier.testTag("rename-input")
                 )
             },
             confirmButton = {
                 TextButton(
-                    enabled = renameDraft.isNotBlank(),
+                    enabled = renameDraft.isNotBlank() &&
+                        renameDraft.length <= InputLimits.NAME_MAX_LENGTH,
                     onClick = {
                         onRename(tag.id, renameDraft.trim())
                         renamingTag = null

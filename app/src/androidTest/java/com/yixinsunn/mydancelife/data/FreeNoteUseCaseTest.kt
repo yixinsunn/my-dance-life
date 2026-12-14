@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,7 +36,7 @@ class FreeNoteUseCaseTest {
     fun createsOrdersUpdatesAndDeletesFreeNotes() = runBlocking {
         var now = 1_000L
         val useCase = FreeNoteUseCase(dao = database.freeNoteDao(), now = { now })
-        val firstId = useCase.create(RichTextModel("第一条", emptyList()))
+        val firstId = requireNotNull(useCase.create(RichTextModel("第一条", emptyList())))
         now = 2_000L
         useCase.create(RichTextModel("第二条", emptyList()))
 
@@ -51,5 +52,17 @@ class FreeNoteUseCaseTest {
 
         useCase.delete(firstId)
         assertEquals(listOf("第二条"), useCase.observeAll().first().map { it.model.text })
+    }
+
+    @Test
+    fun rejectsOverlongContentOnCreateAndUpdate() = runBlocking {
+        val useCase = FreeNoteUseCase(dao = database.freeNoteDao(), now = { 1_000L })
+        val oversized = RichTextModel("x".repeat(10_001), emptyList())
+
+        assertNull(useCase.create(oversized))
+
+        val existing = requireNotNull(useCase.create(RichTextModel("保留内容", emptyList())))
+        useCase.update(existing, oversized)
+        assertEquals("保留内容", useCase.observeAll().first().single().model.text)
     }
 }

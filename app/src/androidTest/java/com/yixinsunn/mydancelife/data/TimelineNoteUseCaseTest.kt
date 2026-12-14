@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,7 +40,9 @@ class TimelineNoteUseCaseTest {
             dao = database.timelineNoteDao(),
             now = { now }
         )
-        val noteId = useCase.create(videoId = 1, positionMs = 39_000, content = "没接住")
+        val noteId = requireNotNull(
+            useCase.create(videoId = 1, positionMs = 39_000, content = "没接住")
+        )
         assertEquals(1, database.timelineNoteDao().observeForVideo(1).first().size)
 
         now = 2_000L
@@ -51,6 +55,25 @@ class TimelineNoteUseCaseTest {
 
         useCase.delete(noteId)
         assertEquals(0, database.timelineNoteDao().observeForVideo(1).first().size)
+    }
+
+    @Test
+    fun rejectsOverlongTimelineNoteOnCreateAndUpdate() = runBlocking {
+        database.videoDao().insert(sampleVideo())
+        val useCase = TimelineNoteUseCase(dao = database.timelineNoteDao(), now = { 1_000L })
+        val oversized = "x".repeat(2_001)
+
+        assertNull(useCase.create(videoId = 1, positionMs = 1_000, content = oversized))
+
+        val existing = requireNotNull(
+            useCase.create(videoId = 1, positionMs = 1_000, content = "保留内容")
+        )
+        useCase.update(noteId = existing, videoId = 1, positionMs = 2_000, content = oversized)
+
+        val notes = database.timelineNoteDao().observeForVideo(1).first()
+        assertEquals(1, notes.size)
+        assertEquals("保留内容", notes.single().content)
+        assertTrue(notes.single().positionMs == 1_000L)
     }
 
     private fun sampleVideo() = VideoEntity(

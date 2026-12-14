@@ -1,6 +1,7 @@
 package com.yixinsunn.mydancelife.ui.tags
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.yixinsunn.mydancelife.domain.Tag
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 
@@ -50,5 +52,24 @@ class TagManagementScreenTest {
         composeRule.onNodeWithText("删除").performClick()
 
         assertEquals(7L, deletedId)
+    }
+
+    @Test
+    fun overlongTagNameShowsValidationAndCannotBeCreated() {
+        var createdName: String? = null
+        composeRule.setContent {
+            TagManagementScreen(
+                tags = emptyList(),
+                onCreate = { createdName = it },
+                onRename = { _, _ -> },
+                onDelete = {}
+            )
+        }
+
+        composeRule.onNodeWithTag("tag-name-input").performTextInput("x".repeat(101))
+
+        composeRule.onNodeWithText("101/100").assertExists()
+        composeRule.onNodeWithText("新建标签").assertIsNotEnabled()
+        assertNull(createdName)
     }
 }

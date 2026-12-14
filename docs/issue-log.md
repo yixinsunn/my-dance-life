@@ -79,5 +79,8 @@
 | 优先级 | 问题 | 修复 | 测试证据 |
 |---|---|---|---|
 | P1-6 | 仅有 debug APK；release 未签名、未审计 | 增加本地 release 签名配置（`keystore.properties` 与 `keystore/` 已加入 `.gitignore`，私钥不入库）；`assembleRelease` 产出 `app-release.apk` | `apksigner verify` 通过（v2，1 signer，RSA 4096）；`aapt2 dump permissions` 仅保留 AndroidX 内部 `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`，无网络权限；`aapt2 dump xmltree` 确认仅 `MainActivity`（launcher）与受 `android.permission.DUMP` 保护的 `ProfileInstallReceiver` 为 exported，debug 测试 Activity 未进入 release；`:app:lintRelease` 0 errors / 3 warnings；`:app:testDebugUnitTest` 回归通过 |
+| P1-7 | 输入缺少长度上限；标签重名无 UI 反馈；缓存扩展名未做字符/长度白名单 | 新增统一输入限制：名称 100 字符、时间轴笔记 2,000 字符、富文本笔记 10,000 字符；领域层拒绝空白/超长输入，UI 显示计数并禁用非法提交；标签管理页与视频详情页对重名/非法名给出反馈；缓存扩展名仅接受 `[a-z0-9]{1,8}`，非法非空扩展名回退为 `bin` 以走格式拒绝链路 | 先红后绿测试覆盖标签/相簿/计划/自由笔记/全局笔记/时间轴笔记/富文本/扩展名校验；`:app:testDebugUnitTest` 126/126、`:app:connectedDebugAndroidTest` 163/163、debug/release Lint 0 errors / 3 warnings、release 签名审计通过 |
 
 > 签名密钥保存在本机 `keystore/my-dance-life-release.jks`（已忽略，不提交）。后续升级必须沿用同一密钥，否则侧载覆盖安装会因签名不一致失败。
+
+> P1-7 输入限制为防御性产品上限；既有历史数据不会删除或截断，仅在新增/编辑时拒绝越界输入。

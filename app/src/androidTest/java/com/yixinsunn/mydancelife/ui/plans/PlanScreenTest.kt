@@ -1,6 +1,7 @@
 package com.yixinsunn.mydancelife.ui.plans
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -14,6 +15,7 @@ import com.yixinsunn.mydancelife.domain.PlanPriority
 import com.yixinsunn.mydancelife.domain.PlanStatus
 import com.yixinsunn.mydancelife.domain.RichTextModel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -192,5 +194,28 @@ class PlanScreenTest {
         }
 
         assertEquals(listOf(1L, 3L, 2L), reordered)
+    }
+
+    @Test
+    fun overlongPlanTitleCannotBeCreated() {
+        var createdTitle: String? = null
+        composeRule.setContent {
+            PlanScreen(
+                plans = emptyList(),
+                onCreate = { createdTitle = it },
+                onPriorityChange = { _, _ -> },
+                onStatusChange = { _, _ -> },
+                onReorder = {},
+                onDelete = {},
+                onUpdate = { _, _, _ -> }
+            )
+        }
+
+        composeRule.onNodeWithText("新建计划").performClick()
+        composeRule.onNodeWithTag("plan-title-input").performTextInput("x".repeat(101))
+
+        composeRule.onNodeWithText("101/100").assertExists()
+        composeRule.onNodeWithText("保存").assertIsNotEnabled()
+        assertNull(createdTitle)
     }
 }

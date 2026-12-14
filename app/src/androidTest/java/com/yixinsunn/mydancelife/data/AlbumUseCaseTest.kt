@@ -37,9 +37,9 @@ class AlbumUseCaseTest {
 
     @Test
     fun supportsNestedAlbumsAndRejectsCycles() = runBlocking {
-        val root = useCase.create("全部赛事", parentId = null)
-        val child = useCase.create("2026 上海", parentId = root)
-        val grandChild = useCase.create("决赛", parentId = child)
+        val root = requireNotNull(useCase.create("全部赛事", parentId = null))
+        val child = requireNotNull(useCase.create("2026 上海", parentId = root))
+        val grandChild = requireNotNull(useCase.create("决赛", parentId = child))
 
         assertFalse(useCase.move(root, grandChild))
         assertTrue(useCase.move(grandChild, root))
@@ -50,9 +50,9 @@ class AlbumUseCaseTest {
 
     @Test
     fun nonRecursiveDeleteReparentsChildren() = runBlocking {
-        val root = useCase.create("根", parentId = null)
-        val middle = useCase.create("中", parentId = root)
-        val leaf = useCase.create("叶", parentId = middle)
+        val root = requireNotNull(useCase.create("根", parentId = null))
+        val middle = requireNotNull(useCase.create("中", parentId = root))
+        val leaf = requireNotNull(useCase.create("叶", parentId = middle))
 
         useCase.delete(middle, recursive = false)
 
@@ -63,8 +63,8 @@ class AlbumUseCaseTest {
 
     @Test
     fun recursiveDeleteRemovesWholeSubtree() = runBlocking {
-        val root = useCase.create("根", parentId = null)
-        val middle = useCase.create("中", parentId = root)
+        val root = requireNotNull(useCase.create("根", parentId = null))
+        val middle = requireNotNull(useCase.create("中", parentId = root))
         useCase.create("叶", parentId = middle)
 
         useCase.delete(root, recursive = true)
@@ -75,8 +75,8 @@ class AlbumUseCaseTest {
     @Test
     fun videoCanBelongToMultipleAlbums() = runBlocking {
         val videoId = database.videoDao().insert(sampleVideo())
-        val first = useCase.create("相簿一", parentId = null)
-        val second = useCase.create("相簿二", parentId = null)
+        val first = requireNotNull(useCase.create("相簿一", parentId = null))
+        val second = requireNotNull(useCase.create("相簿二", parentId = null))
         useCase.addVideoToAlbum(videoId, first)
         useCase.addVideoToAlbum(videoId, second)
 
@@ -84,6 +84,23 @@ class AlbumUseCaseTest {
 
         assertEquals(setOf("相簿一", "相簿二"), albums.map { it.name }.toSet())
         assertNull(albums.firstOrNull { it.name == "不存在" })
+    }
+
+    @Test
+    fun rejectsBlankAndOverlongAlbumNames() = runBlocking {
+        useCase.create("   ", parentId = null)
+        useCase.create("x".repeat(101), parentId = null)
+
+        assertTrue(useCase.observeAll().first().isEmpty())
+    }
+
+    @Test
+    fun rejectsOverlongAlbumRename() = runBlocking {
+        val albumId = requireNotNull(useCase.create("赛事合集", parentId = null))
+
+        useCase.rename(albumId, "x".repeat(101))
+
+        assertEquals("赛事合集", useCase.observeAll().first().single().name)
     }
 
     private fun sampleVideo() = VideoEntity(

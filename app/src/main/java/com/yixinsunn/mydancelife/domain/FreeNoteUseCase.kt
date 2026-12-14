@@ -21,7 +21,8 @@ class FreeNoteUseCase(
             }
         }
 
-    suspend fun create(model: RichTextModel): Long {
+    suspend fun create(model: RichTextModel): Long? {
+        if (!InputValidation.isRichNoteValid(model.text)) return null
         val timestamp = now()
         return dao.insert(
             FreeNoteEntity(
@@ -34,6 +35,7 @@ class FreeNoteUseCase(
     }
 
     suspend fun update(id: Long, model: RichTextModel) {
+        if (!InputValidation.isRichNoteValid(model.text)) return
         val existing = dao.getById(id) ?: return
         dao.update(
             existing.copy(

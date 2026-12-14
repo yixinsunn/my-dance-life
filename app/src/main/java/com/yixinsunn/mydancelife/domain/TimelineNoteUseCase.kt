@@ -8,7 +8,8 @@ class TimelineNoteUseCase(
     private val now: () -> Long = System::currentTimeMillis
 ) {
 
-    suspend fun create(videoId: Long, positionMs: Long, content: String): Long {
+    suspend fun create(videoId: Long, positionMs: Long, content: String): Long? {
+        if (!InputValidation.isTimelineNoteValid(content)) return null
         val timestamp = now()
         return dao.insert(
             TimelineNoteEntity(
@@ -22,6 +23,7 @@ class TimelineNoteUseCase(
     }
 
     suspend fun update(noteId: Long, videoId: Long, positionMs: Long, content: String) {
+        if (!InputValidation.isTimelineNoteValid(content)) return
         val existing = dao.getById(noteId) ?: return
         dao.update(
             existing.copy(

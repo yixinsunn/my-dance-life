@@ -57,7 +57,7 @@ class DetailEditingPersistenceTest {
 
         val tagId = (tagUseCase.create("popping") as TagMutationResult.Success).id
         tagUseCase.addTagToVideo(videoId, tagId)
-        val albumId = albumUseCase.create("2026 上海", parentId = null)
+        val albumId = requireNotNull(albumUseCase.create("2026 上海", parentId = null))
         albumUseCase.addVideoToAlbum(videoId, albumId)
         globalNoteUseCase.save(videoId, RichTextModel("这场输在音乐性", emptyList()))
 

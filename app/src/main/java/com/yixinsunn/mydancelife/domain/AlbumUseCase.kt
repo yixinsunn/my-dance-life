@@ -13,17 +13,20 @@ class AlbumUseCase(private val dao: AlbumDao) {
             entities.map { Album(it.id, it.name, it.parentId, it.sortOrder) }
         }
 
-    suspend fun create(name: String, parentId: Long?): Long =
-        dao.insert(
+    suspend fun create(name: String, parentId: Long?): Long? {
+        val normalized = InputValidation.trimmedNameOrNull(name) ?: return null
+        return dao.insert(
             AlbumEntity(
-                name = name,
+                name = normalized,
                 parentId = parentId,
                 sortOrder = 0
             )
         )
+    }
 
     suspend fun rename(id: Long, name: String) {
-        dao.rename(id, name)
+        val normalized = InputValidation.trimmedNameOrNull(name) ?: return
+        dao.rename(id, normalized)
     }
 
     suspend fun move(id: Long, newParentId: Long?): Boolean {

@@ -13,6 +13,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,8 +41,8 @@ class PlanUseCaseTest {
 
     @Test
     fun createsPlansInOrderAndPersistsPriorityStatusAndReorder() = runBlocking {
-        val first = useCase.create("每天 30 分钟律动", RichTextModel("热身", emptyList()))
-        val second = useCase.create("周六 battle 练习", RichTextModel("", emptyList()))
+        val first = requireNotNull(useCase.create("每天 30 分钟律动", RichTextModel("热身", emptyList())))
+        val second = requireNotNull(useCase.create("周六 battle 练习", RichTextModel("", emptyList())))
         assertEquals(
             listOf("每天 30 分钟律动", "周六 battle 练习"),
             useCase.observeAll().first().map { it.title }
@@ -66,12 +67,32 @@ class PlanUseCaseTest {
 
     @Test
     fun updatesPlanTitleAndRichTextDetail() = runBlocking {
-        val id = useCase.create("旧标题", RichTextModel("旧详情", emptyList()))
+        val id = requireNotNull(useCase.create("旧标题", RichTextModel("旧详情", emptyList())))
 
         useCase.update(id, "新标题", RichTextModel("新详情", emptyList()))
 
         val updated = useCase.observeAll().first().first()
         assertEquals("新标题", updated.title)
         assertEquals("新详情", updated.detail.text)
+    }
+
+    @Test
+    fun rejectsBlankAndOverlongPlanTitles() = runBlocking {
+        assertNull(useCase.create("   ", RichTextModel("", emptyList())))
+        assertNull(useCase.create("x".repeat(101), RichTextModel("", emptyList())))
+
+        assertTrue(useCase.observeAll().first().isEmpty())
+    }
+
+    @Test
+    fun rejectsOverlongRichTextDetailOnCreateAndUpdate() = runBlocking {
+        val oversized = RichTextModel("x".repeat(10_001), emptyList())
+        assertNull(useCase.create("超长笔记", oversized))
+
+        val existing = requireNotNull(useCase.create("有效计划", RichTextModel("原始详情", emptyList())))
+        useCase.update(existing, "有效计划", oversized)
+
+        val updated = useCase.observeAll().first().first { it.id == existing }
+        assertEquals("原始详情", updated.detail.text)
     }
 }

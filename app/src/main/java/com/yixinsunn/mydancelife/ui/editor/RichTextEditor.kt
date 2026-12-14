@@ -26,6 +26,7 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.TextUnit
+import com.yixinsunn.mydancelife.domain.InputLimits
 import com.yixinsunn.mydancelife.domain.RichTextModel
 import com.yixinsunn.mydancelife.domain.RichTextSize
 import com.yixinsunn.mydancelife.domain.RichTextStyler
@@ -89,20 +90,25 @@ fun RichTextEditor(
         OutlinedTextField(
             value = value,
             onValueChange = { updated ->
-                value = updated
-                val text = updated.text
-                model = model.copy(
-                    text = text,
-                    spans = model.spans.mapNotNull { span ->
-                        val start = span.start.coerceAtMost(text.length)
-                        val end = span.end.coerceAtMost(text.length)
-                        if (start < end) span.copy(start = start, end = end) else null
-                    }
-                )
-                onModelChange(model)
+                if (updated.text.length <= InputLimits.RICH_NOTE_MAX_LENGTH) {
+                    value = updated
+                    val text = updated.text
+                    model = model.copy(
+                        text = text,
+                        spans = model.spans.mapNotNull { span ->
+                            val start = span.start.coerceAtMost(text.length)
+                            val end = span.end.coerceAtMost(text.length)
+                            if (start < end) span.copy(start = start, end = end) else null
+                        }
+                    )
+                    onModelChange(model)
+                }
             },
             visualTransformation = VisualTransformation { text ->
                 TransformedText(toAnnotatedString(text.text, model), OffsetMapping.Identity)
+            },
+            supportingText = {
+                Text("${value.text.length}/${InputLimits.RICH_NOTE_MAX_LENGTH}")
             },
             modifier = Modifier
                 .fillMaxWidth()

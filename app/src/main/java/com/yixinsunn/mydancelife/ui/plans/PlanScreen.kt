@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.yixinsunn.mydancelife.domain.Plan
 import com.yixinsunn.mydancelife.domain.PlanPriority
 import com.yixinsunn.mydancelife.domain.PlanStatus
+import com.yixinsunn.mydancelife.domain.InputLimits
 import com.yixinsunn.mydancelife.domain.RichTextModel
 import com.yixinsunn.mydancelife.ui.editor.RichTextEditor
 import kotlin.math.roundToInt
@@ -168,12 +169,17 @@ fun PlanScreen(
                     value = newTitle,
                     onValueChange = { newTitle = it },
                     label = { Text("计划标题") },
+                    isError = newTitle.length > InputLimits.NAME_MAX_LENGTH,
+                    supportingText = {
+                        Text("${newTitle.length}/${InputLimits.NAME_MAX_LENGTH}")
+                    },
                     modifier = Modifier.testTag("plan-title-input")
                 )
             },
             confirmButton = {
                 TextButton(
-                    enabled = newTitle.isNotBlank(),
+                    enabled = newTitle.isNotBlank() &&
+                        newTitle.length <= InputLimits.NAME_MAX_LENGTH,
                     onClick = {
                         onCreate(newTitle.trim())
                         newTitle = ""
@@ -199,6 +205,10 @@ fun PlanScreen(
                         value = editTitle,
                         onValueChange = { editTitle = it },
                         label = { Text("计划标题") },
+                        isError = editTitle.length > InputLimits.NAME_MAX_LENGTH,
+                        supportingText = {
+                            Text("${editTitle.length}/${InputLimits.NAME_MAX_LENGTH}")
+                        },
                         modifier = Modifier.testTag("plan-edit-title")
                     )
                     RichTextEditor(
@@ -209,7 +219,8 @@ fun PlanScreen(
             },
             confirmButton = {
                 TextButton(
-                    enabled = editTitle.isNotBlank(),
+                    enabled = editTitle.isNotBlank() &&
+                        editTitle.length <= InputLimits.NAME_MAX_LENGTH,
                     onClick = {
                         onUpdate(plan.id, editTitle.trim(), editDetail)
                         editingPlan = null

@@ -14,6 +14,7 @@ class GlobalNoteUseCase(
     }
 
     suspend fun save(videoId: Long, model: RichTextModel) {
+        if (!InputValidation.isRichNoteValid(model.text)) return
         dao.deleteForVideo(videoId)
         dao.insert(
             GlobalNoteEntity(

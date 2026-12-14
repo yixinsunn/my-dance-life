@@ -25,10 +25,12 @@ class PlanUseCase(
             }
         }
 
-    suspend fun create(title: String, detail: RichTextModel): Long =
-        dao.insert(
+    suspend fun create(title: String, detail: RichTextModel): Long? {
+        val normalized = InputValidation.trimmedNameOrNull(title) ?: return null
+        if (!InputValidation.isRichNoteValid(detail.text)) return null
+        return dao.insert(
             PlanEntity(
-                title = title,
+                title = normalized,
                 detail = RichTextHtml.toHtml(detail),
                 detailPlain = detail.text,
                 priority = PlanPriority.MEDIUM.name,
@@ -37,6 +39,7 @@ class PlanUseCase(
                 completedAt = null
             )
         )
+    }
 
     suspend fun setPriority(id: Long, priority: PlanPriority) {
         val existing = dao.getById(id) ?: return
@@ -54,6 +57,7 @@ class PlanUseCase(
     }
 
     suspend fun updateDetail(id: Long, detail: RichTextModel) {
+        if (!InputValidation.isRichNoteValid(detail.text)) return
         val existing = dao.getById(id) ?: return
         dao.update(
             existing.copy(
@@ -64,10 +68,12 @@ class PlanUseCase(
     }
 
     suspend fun update(id: Long, title: String, detail: RichTextModel) {
+        val normalized = InputValidation.trimmedNameOrNull(title) ?: return
+        if (!InputValidation.isRichNoteValid(detail.text)) return
         val existing = dao.getById(id) ?: return
         dao.update(
             existing.copy(
-                title = title,
+                title = normalized,
                 detail = RichTextHtml.toHtml(detail),
                 detailPlain = detail.text
             )

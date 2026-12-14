@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.yixinsunn.mydancelife.domain.DurationFormatter
+import com.yixinsunn.mydancelife.domain.InputLimits
 import com.yixinsunn.mydancelife.domain.VideoListItem
 import com.yixinsunn.mydancelife.domain.Album
 import com.yixinsunn.mydancelife.domain.AlbumTreeFlattener
@@ -178,6 +179,10 @@ fun VideoLibraryScreen(
                     value = newAlbumName,
                     onValueChange = { newAlbumName = it },
                     label = { Text("相簿名称") },
+                    isError = newAlbumName.length > InputLimits.NAME_MAX_LENGTH,
+                    supportingText = {
+                        Text("${newAlbumName.length}/${InputLimits.NAME_MAX_LENGTH}")
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("album-name-input")
@@ -185,7 +190,8 @@ fun VideoLibraryScreen(
             },
             confirmButton = {
                 TextButton(
-                    enabled = newAlbumName.isNotBlank(),
+                    enabled = newAlbumName.isNotBlank() &&
+                        newAlbumName.length <= InputLimits.NAME_MAX_LENGTH,
                     onClick = {
                         onCreateAlbum(newAlbumName.trim(), null)
                         newAlbumName = ""
@@ -243,12 +249,17 @@ fun VideoLibraryScreen(
                     value = newAlbumName,
                     onValueChange = { newAlbumName = it },
                     label = { Text("相簿名称") },
+                    isError = newAlbumName.length > InputLimits.NAME_MAX_LENGTH,
+                    supportingText = {
+                        Text("${newAlbumName.length}/${InputLimits.NAME_MAX_LENGTH}")
+                    },
                     modifier = Modifier.fillMaxWidth().testTag("album-name-input")
                 )
             },
             confirmButton = {
                 TextButton(
-                    enabled = newAlbumName.isNotBlank(),
+                    enabled = newAlbumName.isNotBlank() &&
+                        newAlbumName.length <= InputLimits.NAME_MAX_LENGTH,
                     onClick = {
                         onCreateAlbum(newAlbumName.trim(), parent.id)
                         newAlbumName = ""
@@ -271,12 +282,17 @@ fun VideoLibraryScreen(
                     value = newAlbumName,
                     onValueChange = { newAlbumName = it },
                     label = { Text("相簿名称") },
+                    isError = newAlbumName.length > InputLimits.NAME_MAX_LENGTH,
+                    supportingText = {
+                        Text("${newAlbumName.length}/${InputLimits.NAME_MAX_LENGTH}")
+                    },
                     modifier = Modifier.fillMaxWidth().testTag("album-name-input")
                 )
             },
             confirmButton = {
                 TextButton(
-                    enabled = newAlbumName.isNotBlank(),
+                    enabled = newAlbumName.isNotBlank() &&
+                        newAlbumName.length <= InputLimits.NAME_MAX_LENGTH,
                     onClick = {
                         onRenameAlbum(album.id, newAlbumName.trim())
                         newAlbumName = ""
