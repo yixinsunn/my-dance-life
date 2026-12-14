@@ -32,4 +32,18 @@ class AlbumTreeFlattenerTest {
 
         assertEquals(listOf("正常"), AlbumTreeFlattener.flatten(albums).map { it.album.name })
     }
+
+    @Test
+    fun subtreeIdsIncludesRootAndAllDescendants() {
+        val albums = listOf(
+            Album(1, "根", parentId = null, sortOrder = 0),
+            Album(2, "子", parentId = 1, sortOrder = 0),
+            Album(3, "孙", parentId = 2, sortOrder = 0),
+            Album(4, "旁支", parentId = null, sortOrder = 1)
+        )
+
+        assertEquals(setOf(1L, 2L, 3L), AlbumTreeFlattener.subtreeIds(albums, 1L))
+        assertEquals(setOf(2L, 3L), AlbumTreeFlattener.subtreeIds(albums, 2L))
+        assertEquals(setOf(4L), AlbumTreeFlattener.subtreeIds(albums, 4L))
+    }
 }

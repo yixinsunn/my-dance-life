@@ -168,6 +168,30 @@
 - 既有 Lint warnings、中文文案资源化、无障碍/暗色、死代码清理；文件删除/移动按约束等待用户确认。
 - Activity 级完整主链路 E2E、500MB/4K/HEVC/MOV 真机端到端验收和 16 条手工正反例复验。
 
+## QA 第十轮交付阻断项收敛（2026-12-15）
+
+| 项 | 修复 | 验证证据 |
+|---|---|---|
+| 删除祖先相簿后当前选中子相簿失效 | 新增 `AlbumTreeFlattener.subtreeIds`；递归删除时计算整棵被删子树，当前选中项属于子树则重置回相簿总览 | `AlbumTreeFlattenerTest#subtreeIdsIncludesRootAndAllDescendants`、`VideoLibraryRoute` 编译与真机套件回归 |
+| `global_notes.videoId` 缺少唯一约束及迁移去重语义 | Room schema 升级 v4，`videoId` 建唯一索引；新增 `MIGRATION_3_4`，按 `updatedAt DESC, id DESC` 保留最新全局笔记，再建唯一索引 | `MigrationTest#migratesV3ToV4DeduplicatesGlobalNotesByLatestUpdatedAtAndAddsUniqueIndex`（先红后绿） |
+| `albums.parentId` 自引用完整性约束缺失 | `AlbumEntity` 增加自引用外键 `ON DELETE SET NULL`；`MIGRATION_3_4` 清理孤儿 `parentId` 后重建表，并保留原相簿 ID 与 `video_albums` 归属 | `MigrationTest#migratesV3ToV4PreservesAlbumsAndAddsSelfForeignKey`（验证数据保留、外键生效）；`FullExportRestoreTest#restoresNestedAlbumsRegardlessOfParentOrder` |
+| 损坏库恢复“先删损坏库、再提升失败”可能永久丢恢复候选 | 改为先用临时库 `TRUNCATE` 模式预恢复，关闭后通过 `DatabasePromoter` 原子替换目标库并清理旧 sidecar；提升失败时损坏库与已恢复候选库均不删除 | `DatabaseRecoveryCoordinatorTest#promotionFailureLeavesCorruptDatabaseAndRecoveredCandidateUntouched`（先红后绿）、`DatabaseRecoveryCoordinatorTest#recoveryReplacesCorruptFileWithRestoredDatabase`、`DatabasePromoterTest` 2 项 |
+| Activity 级主链路 E2E 缺失 | 新增 `MainJourneyActivityTest`，覆盖相簿总览→相簿→视频列表→视频详情→返回→笔记 Tab→自由笔记→练习计划 Tab | 单类及全量真机 instrumentation 通过 |
+
+**本轮 fresh 验证**：
+
+- JVM 单元测试：`145/145` 通过（0 failures / 0 errors / 0 skipped）。
+- 真机 instrumentation（PLA-AL10 / HarmonyOS 4.3）：`187/187` 通过（0 failures / 0 errors / 0 skipped）。
+- `:app:assembleDebug :app:assembleRelease`：成功。
+- `:app:lintDebug :app:lintRelease --rerun-tasks --no-parallel`：0 errors；debug 2 warnings（其中 1 项为 `R.string.app_ready` 未使用）、release 3 warnings（未使用资源、v26 自适应图标缺少 monochrome 等非阻断项）。
+- Release APK：8.6 MB，SHA-256 `6fe8b796bbf5d52ea9928dcca06b781512f2a351881c78065362753260a47f42`；`apksigner` 验证 v2 签名有效（RSA 4096，证书 SHA-256 `b664b42d95ce77b8ae061ea85f41b8b0d6c9099fdfdfb2a3c4bd5fb39f40060b`）；`aapt2 dump permissions` 无网络权限；Manifest 确认 `allowBackup=false`、`fullBackupContent=false`、`dataExtractionRules` 存在，仅 launcher `MainActivity` 与受 `android.permission.DUMP` 保护的组件 exported。
+
+**仍未完成/不作为阻断项的事项**：
+
+- 真机当前安装的是 instrumentation 使用的 debug 包；本轮新 release APK 未覆盖安装，因为安装前需要先卸载 debug 包（属于删除操作，需用户明确同意）。
+- Lint warnings、未使用资源清理（需删除权限）、中文文案资源化、无障碍/暗色、死代码清理。
+- 500MB/4K/HEVC/MOV 与 VFR/高帧率逐帧精度仍需真实多规格素材人工验收；本轮未新增此类素材验证。
+
 ## QA 第九轮最终回归修复（2026-12-15）
 
 | 项 | 修复 | 验证证据 |

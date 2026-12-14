@@ -15,7 +15,7 @@ import androidx.room.PrimaryKey
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("videoId")]
+    indices = [Index(value = ["videoId"], unique = true)]
 )
 data class GlobalNoteEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

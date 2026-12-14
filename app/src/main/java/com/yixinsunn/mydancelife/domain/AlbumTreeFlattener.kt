@@ -24,4 +24,17 @@ object AlbumTreeFlattener {
         walk(null, 0)
         return rows
     }
+
+    fun subtreeIds(albums: List<Album>, rootId: Long): Set<Long> {
+        val byParent = albums.groupBy { it.parentId }
+        val result = linkedSetOf<Long>()
+
+        fun walk(id: Long) {
+            if (!result.add(id)) return
+            byParent[id].orEmpty().forEach { child -> walk(child.id) }
+        }
+
+        walk(rootId)
+        return result
+    }
 }

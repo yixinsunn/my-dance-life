@@ -1,10 +1,13 @@
 package com.yixinsunn.mydancelife.data
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.yixinsunn.mydancelife.domain.DatabaseRecoveryCoordinator
 import java.io.File
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,7 +19,7 @@ import org.junit.runner.RunWith
 class DatabaseRecoveryCoordinatorTest {
 
     @Test
-    fun recoveryDeletesCorruptFileThenRestoresIntoFreshDatabase() = runBlocking {
+    fun recoveryReplacesCorruptFileWithRestoredDatabase() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val sourceName = "coord-source.db"
         context.deleteDatabase(sourceName)
@@ -48,23 +51,36 @@ class DatabaseRecoveryCoordinatorTest {
 
         val freshName = "coord-fresh.db"
         context.deleteDatabase(freshName)
-        lateinit var freshDb: AppDatabase
         val coordinator = DatabaseRecoveryCoordinator(
-            deleteCorruptDatabase = { corrupt.delete() },
             openFreshDatabase = {
-                DatabaseFactory.create(context, freshName).also { freshDb = it }
+                DatabaseFactory.create(context, freshName)
             },
-            backupDirectory = backupDirectory
+            backupDirectory = backupDirectory,
+            closeFreshDatabase = { it.close() },
+            cleanupFreshDatabase = { context.deleteDatabase(freshName) },
+            promoteFreshDatabase = {
+                DatabasePromoter.promote(context.getDatabasePath(freshName), corrupt)
+            }
         )
 
         val result = coordinator.recover()
 
         assertTrue(result is RestoreResult.Success)
-        assertFalse(corrupt.exists())
-        assertEquals("battle.mp4", freshDb.videoDao().getAll().first().originalName)
-        freshDb.close()
+        assertTrue(IntegrityChecker.check(corrupt))
+        assertFalse(context.getDatabasePath(freshName).exists())
+        SQLiteDatabase.openDatabase(
+            corrupt.path,
+            null,
+            SQLiteDatabase.OPEN_READONLY
+        ).use { database ->
+            database.rawQuery("SELECT originalName FROM videos", null).use { cursor ->
+                cursor.moveToFirst()
+                assertEquals("battle.mp4", cursor.getString(0))
+            }
+        }
         context.deleteDatabase(sourceName)
         context.deleteDatabase(freshName)
+        corrupt.delete()
         Unit
     }
 
@@ -76,12 +92,7 @@ class DatabaseRecoveryCoordinatorTest {
         }
         val backupDirectory = File(context.cacheDir, "coord-no-backup").apply { mkdirs() }
         File(backupDirectory, "metadata-1000.json").writeText("{corrupt")
-        var deleted = false
         val coordinator = DatabaseRecoveryCoordinator(
-            deleteCorruptDatabase = {
-                deleted = true
-                corrupt.delete()
-            },
             openFreshDatabase = {
                 error("不应在无可恢复备份时打开新数据库")
             },
@@ -91,9 +102,103 @@ class DatabaseRecoveryCoordinatorTest {
         val result = coordinator.recover()
 
         assertTrue(result is RestoreResult.NoBackup)
-        assertFalse(deleted)
         assertTrue(corrupt.exists())
         corrupt.delete()
+        Unit
+    }
+
+    @Test
+    fun restoreWriteFailureLeavesCorruptDatabaseUntouched() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val corrupt = File(context.cacheDir, "coord-corrupt-write-fail.db").apply {
+            writeText("this is not a sqlite database")
+        }
+        val backupDirectory = File(context.cacheDir, "coord-invalid-relations").apply { mkdirs() }
+        val invalidSnapshot = MetadataSnapshot(
+            schemaVersion = 3,
+            exportedAt = 1_000L,
+            timelineNotes = listOf(
+                TimelineNoteExport(
+                    id = 1,
+                    videoId = 999,
+                    positionMs = 1_000,
+                    content = "orphan note",
+                    createdAt = 1,
+                    updatedAt = 1
+                )
+            )
+        )
+        File(backupDirectory, "metadata-1000.json").writeText(
+            Json.encodeToString(MetadataSnapshot.serializer(), invalidSnapshot)
+        )
+        val candidateName = "coord-candidate.db"
+        context.deleteDatabase(candidateName)
+        val candidate = DatabaseFactory.create(context, candidateName)
+        val coordinator = DatabaseRecoveryCoordinator(
+            openFreshDatabase = { candidate },
+            backupDirectory = backupDirectory,
+            closeFreshDatabase = { it.close() },
+            cleanupFreshDatabase = { context.deleteDatabase(candidateName) }
+        )
+
+        val result = coordinator.recover()
+
+        assertTrue(result is RestoreResult.Failure)
+        assertTrue(corrupt.exists())
+        corrupt.delete()
+        Unit
+    }
+
+    @Test
+    fun promotionFailureLeavesCorruptDatabaseAndRecoveredCandidateUntouched() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val corrupt = File(context.cacheDir, "coord-corrupt-promotion-fail.db").apply {
+            writeText("this is not a sqlite database")
+        }
+        val backupDirectory = File(context.cacheDir, "coord-promotion-fail-backup").apply {
+            mkdirs()
+        }
+        val snapshot = MetadataSnapshot(
+            schemaVersion = 3,
+            exportedAt = 1_000L,
+            videos = listOf(
+                VideoExport(
+                    id = 1,
+                    storedName = "restored.mp4",
+                    originalName = "battle.mp4",
+                    durationMs = 39_000,
+                    sizeBytes = 1024,
+                    takenAt = 1,
+                    importedAt = 1
+                )
+            )
+        )
+        File(backupDirectory, "metadata-1000.json").writeText(
+            Json.encodeToString(MetadataSnapshot.serializer(), snapshot)
+        )
+        val candidateName = "coord-promotion-candidate.db"
+        context.deleteDatabase(candidateName)
+        val candidate = DatabaseFactory.create(context, candidateName)
+        var promotionAttempted = false
+        val coordinator = DatabaseRecoveryCoordinator(
+            openFreshDatabase = { candidate },
+            backupDirectory = backupDirectory,
+            closeFreshDatabase = { it.close() },
+            cleanupFreshDatabase = { context.deleteDatabase(candidateName) },
+            promoteFreshDatabase = {
+                promotionAttempted = true
+                error("simulated promotion failure")
+            }
+        )
+
+        val result = coordinator.recover()
+
+        assertTrue(result is RestoreResult.Failure)
+        assertTrue(promotionAttempted)
+        assertTrue(corrupt.exists())
+        assertTrue(context.getDatabasePath(candidateName).exists())
+        corrupt.delete()
+        context.deleteDatabase(candidateName)
         Unit
     }
 }

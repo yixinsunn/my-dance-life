@@ -90,3 +90,42 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         )
     }
 }
+
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL(
+            "DELETE FROM `global_notes` WHERE EXISTS (" +
+                "SELECT 1 FROM `global_notes` AS `newer` " +
+                "WHERE `newer`.`videoId` = `global_notes`.`videoId` AND (" +
+                "`newer`.`updatedAt` > `global_notes`.`updatedAt` OR (" +
+                "`newer`.`updatedAt` = `global_notes`.`updatedAt` AND " +
+                "`newer`.`id` > `global_notes`.`id`)))"
+        )
+        database.execSQL("DROP INDEX IF EXISTS `index_global_notes_videoId`")
+        database.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_global_notes_videoId` " +
+                "ON `global_notes` (`videoId`)"
+        )
+        database.execSQL(
+            "UPDATE `albums` SET `parentId` = NULL WHERE `parentId` IS NOT NULL " +
+                "AND `parentId` NOT IN (SELECT `id` FROM `albums`)"
+        )
+        database.execSQL(
+            "CREATE TABLE IF NOT EXISTS `albums_new` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`name` TEXT NOT NULL, `parentId` INTEGER, " +
+                "`sortOrder` INTEGER NOT NULL, " +
+                "FOREIGN KEY(`parentId`) REFERENCES `albums`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE SET NULL )"
+        )
+        database.execSQL(
+            "INSERT INTO `albums_new` (`id`, `name`, `parentId`, `sortOrder`) " +
+                "SELECT `id`, `name`, `parentId`, `sortOrder` FROM `albums`"
+        )
+        database.execSQL("DROP TABLE `albums`")
+        database.execSQL("ALTER TABLE `albums_new` RENAME TO `albums`")
+        database.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_albums_parentId` ON `albums` (`parentId`)"
+        )
+    }
+}

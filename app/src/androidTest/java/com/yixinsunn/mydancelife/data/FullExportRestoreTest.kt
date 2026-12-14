@@ -93,6 +93,24 @@ class FullExportRestoreTest {
         assertEquals("每天 30 分钟律动", database.planDao().getAll().first().title)
     }
 
+    @Test
+    fun restoresNestedAlbumsRegardlessOfParentOrder() = runBlocking {
+        val snapshot = MetadataSnapshot(
+            schemaVersion = 3,
+            exportedAt = 1_000L,
+            albums = listOf(
+                AlbumExport(id = 22, name = "子相簿", parentId = 21, sortOrder = 0),
+                AlbumExport(id = 21, name = "根相簿", parentId = null, sortOrder = 0)
+            )
+        )
+
+        RoomRestoreVideoStore(database).restoreFull(snapshot)
+
+        val albums = database.albumDao().getAll()
+        assertEquals(2, albums.size)
+        assertEquals(21L, albums.first { it.id == 22L }.parentId)
+    }
+
     private fun count(table: String): Int =
         database.openHelper.writableDatabase
             .query("SELECT COUNT(*) FROM $table")

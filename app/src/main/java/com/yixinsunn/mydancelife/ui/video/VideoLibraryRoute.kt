@@ -21,6 +21,7 @@ import com.yixinsunn.mydancelife.data.DetailFrameLoader
 import com.yixinsunn.mydancelife.domain.BatchImportCoordinator
 import com.yixinsunn.mydancelife.domain.BatchUiState
 import com.yixinsunn.mydancelife.domain.Album
+import com.yixinsunn.mydancelife.domain.AlbumTreeFlattener
 import com.yixinsunn.mydancelife.domain.DeleteVideoUseCase
 import com.yixinsunn.mydancelife.domain.DeleteVideoResult
 import com.yixinsunn.mydancelife.domain.ImportSource
@@ -70,9 +71,11 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.yixinsunn.mydancelife.data.DatabaseFactory
+import com.yixinsunn.mydancelife.data.DatabasePromoter
 import com.yixinsunn.mydancelife.data.RestoreResult
 import com.yixinsunn.mydancelife.domain.DatabaseRecoveryCoordinator
 import com.yixinsunn.mydancelife.ui.settings.RestoreAction
+import androidx.room.RoomDatabase
 
 @Composable
 fun VideoLibraryRoute() {
@@ -114,11 +117,25 @@ private fun CorruptDatabaseRecoveryScreen(app: App) {
                 onRestore = {
                     scope.launch {
                         val result = DatabaseRecoveryCoordinator(
-                            deleteCorruptDatabase = {
-                                app.deleteDatabase(DatabaseFactory.DEFAULT_NAME)
+                            openFreshDatabase = {
+                                app.deleteDatabase(RECOVERY_DATABASE_NAME)
+                                DatabaseFactory.create(
+                                    app,
+                                    RECOVERY_DATABASE_NAME,
+                                    RoomDatabase.JournalMode.TRUNCATE
+                                )
                             },
-                            openFreshDatabase = { app.database },
-                            backupDirectory = backupDirectory
+                            backupDirectory = backupDirectory,
+                            closeFreshDatabase = { it.close() },
+                            cleanupFreshDatabase = {
+                                app.deleteDatabase(RECOVERY_DATABASE_NAME)
+                            },
+                            promoteFreshDatabase = {
+                                DatabasePromoter.promote(
+                                    candidate = app.getDatabasePath(RECOVERY_DATABASE_NAME),
+                                    target = app.getDatabasePath(DatabaseFactory.DEFAULT_NAME)
+                                )
+                            }
                         ).recover()
                         recoveryMessage = when (result) {
                             is RestoreResult.Success -> {
@@ -544,8 +561,16 @@ private fun VideoLibraryContent(app: App) {
             },
             onDeleteAlbum = { id, recursive ->
                 scope.launch {
+                    val removedIds = if (recursive) {
+                        AlbumTreeFlattener.subtreeIds(
+                            albums.map { Album(it.id, it.name, it.parentId, it.sortOrder) },
+                            id
+                        )
+                    } else {
+                        setOf(id)
+                    }
                     albumUseCase.delete(id, recursive)
-                    if (selectedAlbumId == id) selectedAlbumId = null
+                    if (selectedAlbumId in removedIds) selectedAlbumId = null
                 }
             },
             onSearch = {
@@ -592,6 +617,7 @@ private fun VideoLibraryContent(app: App) {
 }
 
 private const val ALL_VIDEOS_ALBUM_ID = -1L
+private const val RECOVERY_DATABASE_NAME = "my_dance_life.recovery.db"
 
 private fun deleteFeedback(result: DeleteVideoResult): String? = when (result) {
     DeleteVideoResult.Deleted,
