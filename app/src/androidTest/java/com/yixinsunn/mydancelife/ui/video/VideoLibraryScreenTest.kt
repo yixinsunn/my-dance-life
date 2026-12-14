@@ -4,6 +4,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
 import com.yixinsunn.mydancelife.domain.VideoListItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -70,5 +72,22 @@ class VideoLibraryScreenTest {
         composeRule.onNodeWithText("battle.mp4").performClick()
 
         assertEquals(7L, clickedId)
+    }
+
+    @Test
+    fun videoLongClickReportsDeleteRequest() {
+        var longClickedId = 0L
+        composeRule.setContent {
+            VideoLibraryScreen(
+                items = listOf(VideoListItem(id = 8, displayName = "battle.mp4", durationMs = 39_000)),
+                onImport = {},
+                onVideoClick = {},
+                onVideoLongClick = { longClickedId = it }
+            )
+        }
+
+        composeRule.onNodeWithText("battle.mp4").performTouchInput { longClick() }
+
+        assertEquals(8L, longClickedId)
     }
 }

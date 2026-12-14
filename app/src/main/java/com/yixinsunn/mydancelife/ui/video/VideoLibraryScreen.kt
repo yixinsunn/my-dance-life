@@ -1,6 +1,7 @@
 package com.yixinsunn.mydancelife.ui.video
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,11 +26,13 @@ import androidx.compose.ui.unit.dp
 import com.yixinsunn.mydancelife.domain.DurationFormatter
 import com.yixinsunn.mydancelife.domain.VideoListItem
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun VideoLibraryScreen(
     items: List<VideoListItem>,
     onImport: () -> Unit,
-    onVideoClick: (Long) -> Unit
+    onVideoClick: (Long) -> Unit,
+    onVideoLongClick: (Long) -> Unit = {}
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         OutlinedTextField(
@@ -71,7 +74,10 @@ fun VideoLibraryScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onVideoClick(item.id) },
+                            .combinedClickable(
+                                onClick = { onVideoClick(item.id) },
+                                onLongClick = { onVideoLongClick(item.id) }
+                            ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         VideoThumbnail(
