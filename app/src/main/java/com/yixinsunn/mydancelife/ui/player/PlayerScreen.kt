@@ -57,7 +57,8 @@ import kotlinx.coroutines.delay
 fun PlayerScreen(
     videoPath: String,
     onBack: () -> Unit,
-    frameRate: Double? = null
+    frameRate: Double? = null,
+    frameRateMode: String? = null
 ) {
     val context = LocalContext.current
     val player = remember(videoPath) {
@@ -75,6 +76,7 @@ fun PlayerScreen(
     val draggingState = rememberUpdatedState(isDragging)
     val seekThrottle = remember { SeekThrottle(intervalMs = 100L) }
     val frameStepMs = FrameStepPolicy.stepMs(frameRate)
+    val isVfr = frameRateMode == "VFR"
     val framePositionCache = remember { FramePositionCache(capacity = 10) }
 
     DisposableEffect(player) {
@@ -138,13 +140,13 @@ fun PlayerScreen(
         ) {
             Row {
                 TextButton(
-                    enabled = frameStepMs != null,
+                    enabled = frameStepMs != null || isVfr,
                     onClick = {
                         player.pause()
                         val current = player.currentPosition
                         framePositionCache.push(current)
                         val target = framePositionCache.previousBefore(current)
-                            ?: FrameStepPolicy.previousPosition(current, frameStepMs!!)
+                            ?: FrameStepPolicy.previousPosition(current, frameStepMs ?: 1L)
                         player.setSeekParameters(SeekParameters.EXACT)
                         player.seekTo(target)
                         positionMs = target
@@ -154,13 +156,13 @@ fun PlayerScreen(
                     Text("上一帧", color = Color.White)
                 }
                 TextButton(
-                    enabled = frameStepMs != null,
+                    enabled = frameStepMs != null || isVfr,
                     onClick = {
                         player.pause()
                         framePositionCache.push(player.currentPosition)
                         val target = FrameStepPolicy.nextPosition(
                             player.currentPosition,
-                            frameStepMs!!
+                            frameStepMs ?: 1L
                         )
                         player.setSeekParameters(SeekParameters.EXACT)
                         player.seekTo(target)
@@ -170,6 +172,9 @@ fun PlayerScreen(
                 ) {
                     Text("下一帧", color = Color.White)
                 }
+            }
+            if (isVfr) {
+                Text("非精确逐帧", color = Color.Yellow)
             }
             Text(
                 text = "倍速 ${PlaybackSpeeds.label(playbackSpeed)}",

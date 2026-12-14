@@ -21,7 +21,7 @@ object VideoEntityFactory {
         mimeType = mimeType,
         codec = codec,
         frameRate = raw.frameRate,
-        frameRateMode = "UNKNOWN",
+        frameRateMode = raw.frameRateMode,
         takenAt = TakenAtPolicy.resolve(raw.takenAtCandidate, importedAt, now),
         importedAt = importedAt,
         thumbPath = null

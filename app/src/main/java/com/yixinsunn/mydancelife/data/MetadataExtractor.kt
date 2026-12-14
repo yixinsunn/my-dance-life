@@ -26,7 +26,8 @@ object MetadataExtractor {
             RawVideoMetadata(
                 durationMs = durationMs,
                 frameRate = frameRate,
-                takenAtCandidate = takenAt
+                takenAtCandidate = takenAt,
+                frameRateMode = FrameRateProbe.probe(file)
             )
         } catch (_: Exception) {
             null

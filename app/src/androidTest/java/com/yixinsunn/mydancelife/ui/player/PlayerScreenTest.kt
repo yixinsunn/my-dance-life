@@ -2,6 +2,7 @@ package com.yixinsunn.mydancelife.ui.player
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -167,6 +168,25 @@ class PlayerScreenTest {
         composeRule.waitUntil(2_000) { positionMs() > 0L }
 
         assertEquals(0L, positionMs() % 33L)
+    }
+
+    @Test
+    fun vfrShowsNonExactWarningAndEnablesFallbackStepping() {
+        val videoFile = copySampleVideo()
+        composeRule.setContent {
+            PlayerScreen(
+                videoPath = videoFile.absolutePath,
+                onBack = {},
+                frameRate = null,
+                frameRateMode = "VFR"
+            )
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("播放").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithText("非精确逐帧").assertIsDisplayed()
+        composeRule.onNodeWithText("下一帧").assertIsEnabled()
     }
 
     private fun positionMs(): Long =

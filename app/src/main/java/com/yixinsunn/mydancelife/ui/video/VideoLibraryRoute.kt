@@ -115,7 +115,8 @@ fun VideoLibraryRoute() {
                 currentPlayingVideo.storedName
             ).absolutePath,
             onBack = { playingVideo = null },
-            frameRate = currentPlayingVideo.frameRate
+            frameRate = currentPlayingVideo.frameRate,
+            frameRateMode = currentPlayingVideo.frameRateMode
         )
     } else if (showQuarantine) {
         QuarantineScreen(
