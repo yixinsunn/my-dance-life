@@ -45,6 +45,9 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
+import androidx.media3.common.Player.REPEAT_MODE_OFF
+import androidx.media3.common.Player.REPEAT_MODE_ONE
+import com.yixinsunn.mydancelife.domain.AbLoop
 import com.yixinsunn.mydancelife.domain.DurationFormatter
 import com.yixinsunn.mydancelife.domain.FramePositionCache
 import com.yixinsunn.mydancelife.domain.FrameStepPolicy
@@ -73,6 +76,11 @@ fun PlayerScreen(
     var positionMs by remember { mutableLongStateOf(0L) }
     var isDragging by remember { mutableStateOf(false) }
     var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
+    var loopEnabled by remember { mutableStateOf(false) }
+    var aPositionMs by remember { mutableStateOf<Long?>(null) }
+    var bPositionMs by remember { mutableStateOf<Long?>(null) }
+    val abLoop = AbLoop(aPositionMs, bPositionMs)
+    val abLoopState = rememberUpdatedState(abLoop)
     val draggingState = rememberUpdatedState(isDragging)
     val seekThrottle = remember { SeekThrottle(intervalMs = 100L) }
     val frameStepMs = FrameStepPolicy.stepMs(frameRate)
@@ -97,6 +105,10 @@ fun PlayerScreen(
             durationMs = player.duration.coerceAtLeast(0L)
             if (!draggingState.value) {
                 positionMs = player.currentPosition.coerceAtLeast(0L)
+            }
+            abLoopState.value.replayTarget(player.currentPosition)?.let { target ->
+                player.seekTo(target)
+                positionMs = target
             }
             delay(200L)
         }
@@ -181,6 +193,55 @@ fun PlayerScreen(
                 color = Color.White,
                 modifier = Modifier.testTag("current-speed")
             )
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
+                TextButton(
+                    onClick = {
+                        val current = positionMs
+                        aPositionMs = current
+                        val existingEnd = bPositionMs
+                        if (existingEnd != null && existingEnd <= current) {
+                            bPositionMs = null
+                        }
+                    }
+                ) {
+                    Text("设置A", color = Color.White)
+                }
+                TextButton(
+                    onClick = {
+                        val start = aPositionMs
+                        val current = positionMs
+                        if (start != null && current > start) {
+                            bPositionMs = current
+                        }
+                    }
+                ) {
+                    Text("设置B", color = Color.White)
+                }
+                TextButton(
+                    onClick = {
+                        aPositionMs = null
+                        bPositionMs = null
+                    }
+                ) {
+                    Text("清除AB", color = Color.White)
+                }
+                TextButton(
+                    onClick = {
+                        loopEnabled = !loopEnabled
+                        player.repeatMode = if (loopEnabled) REPEAT_MODE_ONE else REPEAT_MODE_OFF
+                    }
+                ) {
+                    Text(
+                        text = if (loopEnabled) "整片循环：开" else "整片循环：关",
+                        color = Color.White
+                    )
+                }
+            }
+            if (abLoop.isActive) {
+                Text("A-B 循环中", color = Color.Green)
+            }
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState())
             ) {

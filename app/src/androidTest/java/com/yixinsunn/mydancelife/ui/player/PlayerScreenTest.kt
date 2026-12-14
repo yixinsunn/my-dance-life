@@ -189,6 +189,52 @@ class PlayerScreenTest {
         composeRule.onNodeWithText("下一帧").assertIsEnabled()
     }
 
+    @Test
+    fun abLoopActivatesWithValidRangeAndClears() {
+        val videoFile = copySampleVideo()
+        composeRule.setContent {
+            PlayerScreen(videoPath = videoFile.absolutePath, onBack = {}, frameRate = 30.0)
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("播放").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onNodeWithTag("player-time")
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.Text]
+                .joinToString { it.text }
+                .endsWith("/ 00:10")
+        }
+
+        composeRule.onNodeWithText("设置A").performClick()
+        composeRule.onNodeWithTag("player-slider").performSemanticsAction(
+            SemanticsActions.SetProgress
+        ) { setProgress ->
+            setProgress(0.5f)
+        }
+        composeRule.waitUntil(2_000) { positionMs() > 0L }
+        composeRule.onNodeWithText("设置B").performClick()
+
+        composeRule.onNodeWithText("A-B 循环中").assertIsDisplayed()
+        composeRule.onNodeWithText("清除AB").performClick()
+        composeRule.onNodeWithText("A-B 循环中").assertDoesNotExist()
+    }
+
+    @Test
+    fun wholeVideoLoopToggles() {
+        val videoFile = copySampleVideo()
+        composeRule.setContent {
+            PlayerScreen(videoPath = videoFile.absolutePath, onBack = {})
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("播放").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithText("整片循环：关").performClick()
+
+        composeRule.onNodeWithText("整片循环：开").assertIsDisplayed()
+    }
+
     private fun positionMs(): Long =
         composeRule.onNodeWithTag("player-time")
             .fetchSemanticsNode()
