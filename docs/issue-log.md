@@ -73,3 +73,11 @@
 | P1-5 | 恢复 JSON 的非法枚举/负值/NaN 未校验 → 可致崩溃 | `RoomRestoreVideoStore` 恢复时消毒：priority/status 非法值回落默认、sortOrder NaN→0、completedAt≤0→null、duration/size/positionMs 负值归零 | `RestoreSanitizationTest`（先红后绿）+ `FullExportRestoreTest` 回归通过 |
 
 **仍未处理（记录）**：P1-6 release APK 构建/签名/审计（当前仅 debug）；P1-7 输入校验（超长文本、标签重名 UI 反馈、扩展名字符白名单）；P2：Lint 3 warnings、应用图标、文案资源化、无障碍/暗色、AlbumBrowseScreen 死代码、flaky 观察。
+
+## QA 第五轮修复记录（2026-12-14，P1 收敛）
+
+| 优先级 | 问题 | 修复 | 测试证据 |
+|---|---|---|---|
+| P1-6 | 仅有 debug APK；release 未签名、未审计 | 增加本地 release 签名配置（`keystore.properties` 与 `keystore/` 已加入 `.gitignore`，私钥不入库）；`assembleRelease` 产出 `app-release.apk` | `apksigner verify` 通过（v2，1 signer，RSA 4096）；`aapt2 dump permissions` 仅保留 AndroidX 内部 `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`，无网络权限；`aapt2 dump xmltree` 确认仅 `MainActivity`（launcher）与受 `android.permission.DUMP` 保护的 `ProfileInstallReceiver` 为 exported，debug 测试 Activity 未进入 release；`:app:lintRelease` 0 errors / 3 warnings；`:app:testDebugUnitTest` 回归通过 |
+
+> 签名密钥保存在本机 `keystore/my-dance-life-release.jks`（已忽略，不提交）。后续升级必须沿用同一密钥，否则侧载覆盖安装会因签名不一致失败。
