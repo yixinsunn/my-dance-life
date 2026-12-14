@@ -20,7 +20,11 @@ class ContentUriResolver(private val context: Context) {
     private fun resolveOne(uri: Uri): ImportSource? {
         val displayName = queryDisplayName(uri)
             ?: "video-${UUID.randomUUID()}.mp4"
-        val cacheFile = File(context.cacheDir, "import-${UUID.randomUUID()}")
+        val extension = displayName
+            .substringAfterLast('.', "")
+            .takeIf { it.isNotBlank() }
+            ?: "mp4"
+        val cacheFile = File(context.cacheDir, "import-${UUID.randomUUID()}.$extension")
         val copied = context.contentResolver.openInputStream(uri)?.use { input ->
             cacheFile.outputStream().use { output ->
                 input.copyTo(output)

@@ -31,6 +31,7 @@ class ContentUriResolverTest {
         assertEquals(1, resolved.size)
         assertEquals("picked-video.mp4", resolved.first().displayName)
         assertEquals(2048L, resolved.first().file.length())
+        assertTrue(resolved.first().file.name.endsWith(".mp4"))
     }
 
     @Test
