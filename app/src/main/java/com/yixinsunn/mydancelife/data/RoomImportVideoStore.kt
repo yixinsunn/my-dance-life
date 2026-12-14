@@ -28,4 +28,8 @@ class RoomImportVideoStore(private val videoDao: VideoDao) : ImportVideoStore {
             now = now
         )
     )
+
+    override suspend fun updateThumbPath(videoId: Long, thumbPath: String) {
+        videoDao.updateThumbPath(videoId, thumbPath)
+    }
 }

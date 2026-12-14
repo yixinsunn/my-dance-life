@@ -4,6 +4,7 @@ import com.yixinsunn.mydancelife.data.FileCopier
 import com.yixinsunn.mydancelife.data.FormatProbe
 import com.yixinsunn.mydancelife.data.MetadataExtractor
 import com.yixinsunn.mydancelife.data.RawVideoMetadata
+import com.yixinsunn.mydancelife.data.ThumbnailGenerator
 import com.yixinsunn.mydancelife.data.VideoFormat
 import java.io.File
 import java.util.UUID
@@ -34,6 +35,8 @@ class ImportUseCase(
     private val extractMetadata: (File) -> RawVideoMetadata? = MetadataExtractor::extract,
     private val importedAtProvider: () -> Long = System::currentTimeMillis,
     private val now: () -> Long = System::currentTimeMillis,
+    private val thumbnailsDirectory: File? = null,
+    private val thumbnailGenerator: (File, File) -> Boolean = ThumbnailGenerator::generate,
     private val storedNameFactory: (String) -> String = { extension ->
         "${UUID.randomUUID()}.$extension"
     }
@@ -90,6 +93,17 @@ class ImportUseCase(
                 importedAt = importedAtProvider(),
                 now = now()
             )
+            if (thumbnailsDirectory != null) {
+                try {
+                    thumbnailsDirectory.mkdirs()
+                    val thumbFile = File(thumbnailsDirectory, "$storedName.jpg")
+                    if (thumbnailGenerator(copiedFile, thumbFile)) {
+                        store.updateThumbPath(videoId, thumbFile.absolutePath)
+                    }
+                } catch (_: Throwable) {
+                    // 缩略图失败不阻塞导入
+                }
+            }
             ImportResult.Success(videoId, storedName)
         } catch (throwable: Throwable) {
             copiedFile.delete()

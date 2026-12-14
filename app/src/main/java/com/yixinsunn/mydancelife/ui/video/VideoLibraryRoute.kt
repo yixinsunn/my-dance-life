@@ -38,7 +38,8 @@ fun VideoLibraryRoute() {
         ImportUseCase(
             videosDirectory = File(app.filesDir, "videos"),
             availableBytesProvider = { StatFs(app.filesDir.path).availableBytes },
-            store = RoomImportVideoStore(app.database.videoDao())
+            store = RoomImportVideoStore(app.database.videoDao()),
+            thumbnailsDirectory = File(app.filesDir, "thumbnails")
         )
     }
 
@@ -96,7 +97,8 @@ fun VideoLibraryRoute() {
                 VideoListItem(
                     id = video.id,
                     displayName = video.originalName,
-                    durationMs = video.durationMs
+                    durationMs = video.durationMs,
+                    thumbPath = video.thumbPath
                 )
             },
             onImport = { launcher.launch(arrayOf("video/*")) },

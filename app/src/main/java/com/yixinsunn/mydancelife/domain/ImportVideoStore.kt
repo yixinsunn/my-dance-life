@@ -16,4 +16,6 @@ interface ImportVideoStore {
         importedAt: Long,
         now: Long
     ): Long
+
+    suspend fun updateThumbPath(videoId: Long, thumbPath: String)
 }

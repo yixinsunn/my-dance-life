@@ -99,12 +99,46 @@ class ImportUseCaseTest {
         assertFalse(videosDirectory().listFiles()?.isNotEmpty() == true)
     }
 
+    @Test
+    fun updatesThumbPathWhenThumbnailGenerationSucceeds() = runBlocking {
+        val source = tempFolder.newFile("thumb.mp4").apply { writeBytes(ByteArray(1024)) }
+        val thumbnails = File(tempFolder.root, "thumbnails")
+        val useCase = createUseCase(
+            thumbnailsDirectory = thumbnails,
+            thumbnailGenerator = { _, output ->
+                output.writeText("jpeg")
+                true
+            }
+        )
+
+        val result = useCase.import(source, "thumb.mp4")
+
+        assertTrue(result is ImportResult.Success)
+        assertTrue(store.updatedThumbPath?.startsWith(thumbnails.absolutePath) == true)
+    }
+
+    @Test
+    fun thumbnailFailureDoesNotFailImport() = runBlocking {
+        val source = tempFolder.newFile("thumb-fail.mp4").apply { writeBytes(ByteArray(1024)) }
+        val useCase = createUseCase(
+            thumbnailsDirectory = File(tempFolder.root, "thumbnails"),
+            thumbnailGenerator = { _, _ -> false }
+        )
+
+        val result = useCase.import(source, "thumb-fail.mp4")
+
+        assertTrue(result is ImportResult.Success)
+        assertEquals(null, store.updatedThumbPath)
+    }
+
     private fun createUseCase(
         availableBytes: () -> Long = { 1024 * megabyte },
         probe: (File) -> VideoFormat? = { VideoFormat("mp4", "video/avc") },
         extractMetadata: (File) -> RawVideoMetadata? = {
             RawVideoMetadata(durationMs = 39_000, frameRate = 30.0, takenAtCandidate = 1000)
-        }
+        },
+        thumbnailsDirectory: File? = null,
+        thumbnailGenerator: (File, File) -> Boolean = { _, _ -> false }
     ) = ImportUseCase(
         videosDirectory = videosDirectory(),
         availableBytesProvider = availableBytes,
@@ -113,6 +147,8 @@ class ImportUseCaseTest {
         extractMetadata = extractMetadata,
         importedAtProvider = { 10_000 },
         now = { 20_000 },
+        thumbnailsDirectory = thumbnailsDirectory,
+        thumbnailGenerator = thumbnailGenerator,
         storedNameFactory = { extension -> "stored.$extension" }
     )
 
@@ -136,6 +172,7 @@ class ImportUseCaseTest {
         var duplicates: List<VideoEntity> = emptyList()
         var failOnRecord = false
         var recordedCount = 0
+        var updatedThumbPath: String? = null
 
         override suspend fun findDuplicates(sizeBytes: Long, durationMs: Long): List<VideoEntity> =
             duplicates
@@ -153,6 +190,10 @@ class ImportUseCaseTest {
             if (failOnRecord) throw IllegalStateException("db failure")
             recordedCount++
             return 42L
+        }
+
+        override suspend fun updateThumbPath(videoId: Long, thumbPath: String) {
+            updatedThumbPath = thumbPath
         }
     }
 }

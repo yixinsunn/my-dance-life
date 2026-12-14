@@ -74,10 +74,10 @@ fun VideoLibraryScreen(
                             .clickable { onVideoClick(item.id) },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            modifier = Modifier.size(72.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant
-                        ) {}
+                        VideoThumbnail(
+                            path = item.thumbPath,
+                            modifier = Modifier.size(72.dp)
+                        )
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
