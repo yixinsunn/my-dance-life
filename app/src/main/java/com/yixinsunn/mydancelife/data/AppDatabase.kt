@@ -24,4 +24,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun freeNoteDao(): FreeNoteDao
     abstract fun tagDao(): TagDao
     abstract fun albumDao(): AlbumDao
+    abstract fun videoSearchDao(): VideoSearchDao
 }
