@@ -90,6 +90,9 @@ fun VideoLibraryRoute() {
                     )
                     coordinator.run(sources).collect { state ->
                         batchState = state
+                        if (state.finished) {
+                            app.requestMetadataExport()
+                        }
                     }
                 }
             }
@@ -152,6 +155,7 @@ fun VideoLibraryRoute() {
             onConfirm = {
                 scope.launch {
                     deleteUseCase.delete(video.id)
+                    app.requestMetadataExport()
                     pendingDelete = null
                 }
             },

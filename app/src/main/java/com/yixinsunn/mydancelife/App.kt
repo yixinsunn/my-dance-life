@@ -6,6 +6,7 @@ import com.yixinsunn.mydancelife.data.IntegrityChecker
 import com.yixinsunn.mydancelife.data.MetadataExporter
 import com.yixinsunn.mydancelife.data.MetadataSnapshot
 import com.yixinsunn.mydancelife.data.VideoExport
+import com.yixinsunn.mydancelife.data.ExportCadence
 import com.yixinsunn.mydancelife.domain.OrphanScanner
 import com.yixinsunn.mydancelife.util.CrashLogger
 import java.io.File
@@ -38,7 +39,9 @@ class App : Application() {
                 knownVideoNames = knownVideos,
                 quarantineDirectory = File(filesDir, "quarantine")
             )
-            requestMetadataExport()
+            if (ExportCadence.shouldExportToday(File(filesDir, "backup"), System.currentTimeMillis())) {
+                requestMetadataExport()
+            }
         }
     }
 
