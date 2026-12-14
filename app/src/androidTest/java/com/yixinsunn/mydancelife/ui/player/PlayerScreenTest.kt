@@ -10,6 +10,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.test.core.app.ApplicationProvider
@@ -248,6 +250,29 @@ class PlayerScreenTest {
         composeRule.onNodeWithText("A点吸附关键帧：关").performClick()
 
         composeRule.onNodeWithText("A点吸附关键帧：开").assertIsDisplayed()
+    }
+
+    @Test
+    fun horizontalSwipeSeeksForward() {
+        val videoFile = copySampleVideo()
+        composeRule.setContent {
+            PlayerScreen(videoPath = videoFile.absolutePath, onBack = {})
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("播放").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onNodeWithTag("player-time")
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.Text]
+                .joinToString { it.text }
+                .endsWith("/ 00:10")
+        }
+        val before = positionMs()
+
+        composeRule.onNodeWithTag("video-surface").performTouchInput { swipeRight() }
+
+        composeRule.waitUntil(3_000) { positionMs() > before }
     }
 
     private fun positionMs(): Long =

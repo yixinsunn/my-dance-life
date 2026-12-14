@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.view.SurfaceView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -53,6 +55,7 @@ import com.yixinsunn.mydancelife.domain.FramePositionCache
 import com.yixinsunn.mydancelife.domain.FrameStepPolicy
 import com.yixinsunn.mydancelife.domain.PlaybackSpeeds
 import com.yixinsunn.mydancelife.domain.SeekThrottle
+import com.yixinsunn.mydancelife.domain.SwipeSeekPolicy
 import java.io.File
 import kotlinx.coroutines.delay
 
@@ -76,6 +79,8 @@ fun PlayerScreen(
     var positionMs by remember { mutableLongStateOf(0L) }
     var isDragging by remember { mutableStateOf(false) }
     var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
+    var swipeStartMs by remember { mutableLongStateOf(0L) }
+    var swipePreviewMs by remember { mutableStateOf<Long?>(null) }
     var loopEnabled by remember { mutableStateOf(false) }
     var snapAToKeyframe by remember { mutableStateOf(false) }
     var aPositionMs by remember { mutableStateOf<Long?>(null) }
@@ -144,13 +149,50 @@ fun PlayerScreen(
                     player.setVideoSurfaceView(surfaceView)
                 }
             },
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("video-surface")
+                .pointerInput(durationMs) {
+                    var accumulatedDrag = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = {
+                            swipeStartMs = player.currentPosition
+                            accumulatedDrag = 0f
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            accumulatedDrag += dragAmount
+                            if (size.width > 0) {
+                                swipePreviewMs = SwipeSeekPolicy.targetPosition(
+                                    startMs = swipeStartMs,
+                                    durationMs = durationMs,
+                                    dragFraction = (accumulatedDrag / size.width).toDouble()
+                                )
+                            }
+                        },
+                        onDragEnd = {
+                            swipePreviewMs?.let { target ->
+                                player.setSeekParameters(SeekParameters.EXACT)
+                                player.seekTo(target)
+                                positionMs = target
+                            }
+                            swipePreviewMs = null
+                        },
+                        onDragCancel = { swipePreviewMs = null }
+                    )
+                }
         )
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(16.dp)
         ) {
+            swipePreviewMs?.let { preview ->
+                Text(
+                    text = "拖动定位到 ${DurationFormatter.format(preview)}",
+                    color = Color.White
+                )
+            }
             Row {
                 TextButton(
                     enabled = frameStepMs != null || isVfr,
