@@ -7,6 +7,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.yixinsunn.mydancelife.domain.FreeNote
+import com.yixinsunn.mydancelife.domain.Plan
+import com.yixinsunn.mydancelife.domain.PlanPriority
+import com.yixinsunn.mydancelife.domain.PlanStatus
 import com.yixinsunn.mydancelife.domain.RichTextModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -55,5 +58,35 @@ class NotesSearchScreenTest {
         composeRule.onNodeWithTag("notes-search-input").performTextInput("XX杯")
 
         assertTrue(query == "XX杯")
+    }
+
+    @Test
+    fun rendersPlanResultsAndReportsPlanClick() {
+        var clickedPlanId = 0L
+        composeRule.setContent {
+            NotesSearchScreen(
+                query = "律动",
+                onQueryChange = {},
+                results = emptyList(),
+                onNoteClick = {},
+                onBack = {},
+                planResults = listOf(
+                    Plan(
+                        id = 9,
+                        title = "每天 30 分钟律动",
+                        detail = RichTextModel("", emptyList()),
+                        priority = PlanPriority.HIGH,
+                        status = PlanStatus.TODO,
+                        sortOrder = 0.0,
+                        completedAt = null
+                    )
+                ),
+                onPlanClick = { clickedPlanId = it }
+            )
+        }
+
+        composeRule.onNodeWithText("每天 30 分钟律动").performClick()
+
+        assertEquals(9L, clickedPlanId)
     }
 }

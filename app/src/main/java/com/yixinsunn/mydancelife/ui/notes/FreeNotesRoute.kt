@@ -10,6 +10,12 @@ import com.yixinsunn.mydancelife.App
 import com.yixinsunn.mydancelife.domain.FreeNoteUseCase
 import com.yixinsunn.mydancelife.domain.FreeNote
 import com.yixinsunn.mydancelife.domain.NoteSearchUseCase
+import com.yixinsunn.mydancelife.domain.NoteSearchResults
+import com.yixinsunn.mydancelife.domain.Plan
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
@@ -21,11 +27,14 @@ fun FreeNotesRoute() {
     val notesFlow = remember { useCase.observeAll() }
     val notes by notesFlow.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
-    val searchUseCase = remember { NoteSearchUseCase(app.database.freeNoteDao()) }
+    val searchUseCase = remember {
+        NoteSearchUseCase(app.database.freeNoteDao(), app.database.planDao())
+    }
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<FreeNote>?>(null) }
+    var results by remember { mutableStateOf<NoteSearchResults?>(null) }
     var pendingEdit by remember { mutableStateOf<FreeNote?>(null) }
+    var planDetail by remember { mutableStateOf<Plan?>(null) }
 
     if (searching) {
         NotesSearchScreen(
@@ -35,15 +44,17 @@ fun FreeNotesRoute() {
                 if (updated.isBlank()) {
                     results = null
                 } else {
-                    scope.launch { results = searchUseCase.search(updated) }
+                    scope.launch { results = searchUseCase.searchAll(updated) }
                 }
             },
-            results = results,
+            results = results?.notes,
             onNoteClick = { noteId ->
                 pendingEdit = notes.find { it.id == noteId }
                 searching = false
             },
-            onBack = { searching = false }
+            onBack = { searching = false },
+            planResults = results?.plans.orEmpty(),
+            onPlanClick = { id -> planDetail = results?.plans?.find { it.id == id } }
         )
     } else {
         FreeNotesScreen(
@@ -58,6 +69,22 @@ fun FreeNotesRoute() {
             },
             pendingEditNote = pendingEdit,
             onPendingEditConsumed = { pendingEdit = null }
+        )
+    }
+
+    planDetail?.let { plan ->
+        AlertDialog(
+            onDismissRequest = { planDetail = null },
+            title = { Text(plan.title) },
+            text = {
+                Column {
+                    Text("${plan.priority.label} · ${plan.status.label}")
+                    Text(plan.detail.text.ifBlank { "（无详情）" })
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { planDetail = null }) { Text("关闭") }
+            }
         )
     }
 }

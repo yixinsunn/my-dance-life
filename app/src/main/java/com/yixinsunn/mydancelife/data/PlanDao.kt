@@ -27,4 +27,11 @@ interface PlanDao {
 
     @Delete
     suspend fun delete(plan: PlanEntity)
+
+    @Query(
+        "SELECT * FROM plans WHERE title LIKE '%' || :pattern || '%' ESCAPE '\\' " +
+            "OR detailPlain LIKE '%' || :pattern || '%' ESCAPE '\\' " +
+            "ORDER BY sortOrder ASC, id ASC"
+    )
+    suspend fun searchByPlain(pattern: String): List<PlanEntity>
 }

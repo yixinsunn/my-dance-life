@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.yixinsunn.mydancelife.domain.FreeNote
+import com.yixinsunn.mydancelife.domain.Plan
 
 @Composable
 fun NotesSearchScreen(
@@ -24,7 +25,9 @@ fun NotesSearchScreen(
     onQueryChange: (String) -> Unit,
     results: List<FreeNote>?,
     onNoteClick: (Long) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    planResults: List<Plan> = emptyList(),
+    onPlanClick: (Long) -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -44,10 +47,15 @@ fun NotesSearchScreen(
                 .fillMaxWidth()
                 .testTag("notes-search-input")
         )
-        when {
-            results == null -> Text("输入关键词搜索")
-            results.isEmpty() -> Text("没有找到匹配内容")
-            else -> results.forEach { note ->
+        if (results == null) {
+            Text("输入关键词搜索")
+            return@Column
+        }
+        if (results.isEmpty() && planResults.isEmpty()) {
+            Text("没有找到匹配内容")
+            return@Column
+        }
+        results.forEach { note ->
                 Text(
                     text = note.model.text,
                     modifier = Modifier
@@ -55,6 +63,19 @@ fun NotesSearchScreen(
                         .clickable { onNoteClick(note.id) }
                         .padding(vertical = 8.dp)
                 )
+            }
+        if (planResults.isNotEmpty()) {
+            Text("练习计划", style = MaterialTheme.typography.titleSmall)
+            planResults.forEach { plan ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onPlanClick(plan.id) }
+                        .padding(vertical = 8.dp)
+                ) {
+                    Text(plan.title)
+                    Text("${plan.priority.label} · ${plan.status.label}")
+                }
             }
         }
     }

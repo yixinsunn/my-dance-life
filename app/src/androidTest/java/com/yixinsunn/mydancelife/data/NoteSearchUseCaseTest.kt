@@ -72,4 +72,29 @@ class NoteSearchUseCaseTest {
     fun blankKeywordReturnsEmptyList() = runBlocking {
         assertTrue(useCase.search("   ").isEmpty())
     }
+
+    @Test
+    fun searchAllFindsMatchingPlansAlongsideNotes() = runBlocking {
+        database.planDao().insert(
+            PlanEntity(
+                title = "每天 30 分钟律动",
+                detail = "",
+                detailPlain = "重点练 XX杯 用到的律动",
+                priority = "HIGH",
+                status = "TODO",
+                sortOrder = 1.0,
+                completedAt = null
+            )
+        )
+        val fullUseCase = NoteSearchUseCase(
+            freeNoteDao = database.freeNoteDao(),
+            planDao = database.planDao()
+        )
+
+        val results = fullUseCase.searchAll("XX杯")
+
+        assertEquals(1, results.notes.size)
+        assertEquals(1, results.plans.size)
+        assertEquals("每天 30 分钟律动", results.plans.first().title)
+    }
 }
