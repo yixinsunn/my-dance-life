@@ -17,6 +17,7 @@ class VideoSearchUseCase(private val dao: VideoSearchDao) {
     ): VideoSearchResult {
         val trimmed = keyword.trim()
         val pattern = LikeQuery.escape(trimmed)
+        val tokens = trimmed.split(Regex("\\s+")).filter { it.isNotBlank() }
 
         val byName = if (trimmed.isNotEmpty()) dao.searchByName(pattern) else emptyList()
         val byGlobalNote = if (trimmed.isNotEmpty()) {
@@ -31,6 +32,16 @@ class VideoSearchUseCase(private val dao: VideoSearchDao) {
         } else {
             emptyList()
         }
+        val byTagName = if (trimmed.isNotEmpty()) {
+            dao.searchVideosByTagName(pattern)
+        } else {
+            emptyList()
+        }
+        val byTagTokensAnd = if (tokens.size > 1) {
+            dao.searchVideosByTags(tokens, tokens.size)
+        } else {
+            emptyList()
+        }
         val timelineHits = if (trimmed.isNotEmpty()) {
             dao.searchTimelineNotes(pattern)
         } else {
@@ -38,7 +49,7 @@ class VideoSearchUseCase(private val dao: VideoSearchDao) {
         }
 
         return VideoSearchResult(
-            matchedVideos = (byName + byGlobalNote + byTags)
+            matchedVideos = (byName + byGlobalNote + byTags + byTagName + byTagTokensAnd)
                 .distinctBy { it.id }
                 .sortedByDescending { it.takenAt },
             timelineNoteHits = timelineHits

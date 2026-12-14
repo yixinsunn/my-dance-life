@@ -39,4 +39,13 @@ interface VideoSearchDao {
         tagNames: List<String>,
         tagCount: Int
     ): List<VideoEntity>
+
+    @Query(
+        "SELECT DISTINCT v.* FROM videos v " +
+            "INNER JOIN video_tags vt ON v.id = vt.videoId " +
+            "INNER JOIN tags t ON t.id = vt.tagId " +
+            "WHERE t.name LIKE '%' || :pattern || '%' ESCAPE '\\' " +
+            "ORDER BY v.takenAt DESC"
+    )
+    suspend fun searchVideosByTagName(pattern: String): List<VideoEntity>
 }

@@ -80,6 +80,29 @@ class VideoSearchUseCaseTest {
         assertTrue(underscoreDoesNotMatchWildcard.matchedVideos.isEmpty())
     }
 
+    @Test
+    fun findsVideoByTagNameEnteredInSearchBox() = runBlocking {
+        val result = useCase.search("popping")
+
+        assertEquals(listOf(v1), result.matchedVideos.map { it.id })
+    }
+
+    @Test
+    fun spaceSeparatedTagsUseAndSemantics() = runBlocking {
+        val finalTagId = database.tagDao().insert(TagEntity(name = "决赛", createdAt = 2))
+        database.tagDao().addVideoTag(VideoTagEntity(videoId = v1, tagId = finalTagId))
+        val v3 = database.videoDao().insert(sampleVideo("final.mp4", takenAt = 3))
+        database.tagDao().addVideoTag(VideoTagEntity(videoId = v3, tagId = finalTagId))
+
+        val both = useCase.search("popping 决赛")
+        val onlyPopping = useCase.search("popping")
+        val onlyFinal = useCase.search("决赛")
+
+        assertEquals(listOf(v1), onlyPopping.matchedVideos.map { it.id })
+        assertEquals(setOf(v1, v3), onlyFinal.matchedVideos.map { it.id }.toSet())
+        assertEquals(listOf(v1), both.matchedVideos.map { it.id })
+    }
+
     private fun sampleVideo(name: String, takenAt: Long) = VideoEntity(
         storedName = "$name.stored",
         originalName = name,
