@@ -55,6 +55,7 @@ import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.common.Player.REPEAT_MODE_OFF
 import androidx.media3.common.Player.REPEAT_MODE_ONE
 import com.yixinsunn.mydancelife.domain.AbLoop
+import com.yixinsunn.mydancelife.domain.BubbleTriggerPolicy
 import com.yixinsunn.mydancelife.domain.DurationFormatter
 import com.yixinsunn.mydancelife.domain.FramePositionCache
 import com.yixinsunn.mydancelife.domain.FrameStepPolicy
@@ -62,6 +63,7 @@ import com.yixinsunn.mydancelife.domain.PlaybackSpeeds
 import com.yixinsunn.mydancelife.domain.SeekThrottle
 import com.yixinsunn.mydancelife.domain.SwipeSeekPolicy
 import com.yixinsunn.mydancelife.domain.TimelineNote
+import com.yixinsunn.mydancelife.ui.video.DeleteVideoDialog
 import java.io.File
 import kotlinx.coroutines.delay
 
@@ -71,7 +73,8 @@ fun PlayerScreen(
     onBack: () -> Unit,
     frameRate: Double? = null,
     frameRateMode: String? = null,
-    timelineNotes: List<TimelineNote> = emptyList()
+    timelineNotes: List<TimelineNote> = emptyList(),
+    onDelete: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val player = remember(videoPath) {
@@ -88,6 +91,9 @@ fun PlayerScreen(
     var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
     var swipeStartMs by remember { mutableLongStateOf(0L) }
     var swipePreviewMs by remember { mutableStateOf<Long?>(null) }
+    val shownNoteIds = remember { mutableSetOf<Long>() }
+    var bubbleQueue by remember { mutableStateOf<List<TimelineNote>>(emptyList()) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
     var loopEnabled by remember { mutableStateOf(false) }
     var snapAToKeyframe by remember { mutableStateOf(false) }
     var aPositionMs by remember { mutableStateOf<Long?>(null) }
@@ -123,7 +129,24 @@ fun PlayerScreen(
                 player.seekTo(target)
                 positionMs = target
             }
+            val triggered = BubbleTriggerPolicy.notesInWindow(
+                positionMs = player.currentPosition,
+                notes = timelineNotes,
+                alreadyShown = shownNoteIds
+            )
+            if (triggered.isNotEmpty()) {
+                shownNoteIds.addAll(triggered.map { it.id })
+                bubbleQueue = bubbleQueue + triggered
+            }
             delay(200L)
+        }
+    }
+
+    val activeBubble = bubbleQueue.firstOrNull()
+    LaunchedEffect(activeBubble?.id) {
+        if (activeBubble != null) {
+            delay(2_000L)
+            bubbleQueue = bubbleQueue.drop(1)
         }
     }
 
@@ -194,6 +217,13 @@ fun PlayerScreen(
                 .align(Alignment.BottomCenter)
                 .padding(16.dp)
         ) {
+            activeBubble?.let { note ->
+                Text(
+                    text = "笔记：${note.content}",
+                    color = Color.White,
+                    modifier = Modifier.testTag("note-bubble")
+                )
+            }
             swipePreviewMs?.let { preview ->
                 Text(
                     text = "拖动定位到 ${DurationFormatter.format(preview)}",
@@ -382,8 +412,25 @@ fun PlayerScreen(
                 TextButton(onClick = onBack) {
                     Text("返回")
                 }
+                if (onDelete != null) {
+                    TextButton(onClick = { showDeleteConfirm = true }) {
+                        Text("删除视频")
+                    }
+                }
             }
         }
+    }
+
+    if (showDeleteConfirm) {
+        DeleteVideoDialog(
+            videoName = File(videoPath).name,
+            onConfirm = {
+                player.pause()
+                showDeleteConfirm = false
+                onDelete?.invoke()
+            },
+            onCancel = { showDeleteConfirm = false }
+        )
     }
 }
 

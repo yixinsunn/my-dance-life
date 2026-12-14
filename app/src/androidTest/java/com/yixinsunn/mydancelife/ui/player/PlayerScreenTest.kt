@@ -297,6 +297,49 @@ class PlayerScreenTest {
         composeRule.onNodeWithTag("timeline-marker-2").assertExists()
     }
 
+    @Test
+    fun showsBubbleWhenPlaybackPassesTimelineNote() {
+        val videoFile = copySampleVideo()
+        composeRule.setContent {
+            PlayerScreen(
+                videoPath = videoFile.absolutePath,
+                onBack = {},
+                timelineNotes = listOf(
+                    TimelineNote(id = 1, videoId = 1, positionMs = 0, content = "开场音乐性炸")
+                )
+            )
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("播放").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("播放").performClick()
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("笔记：开场音乐性炸").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun deleteRequiresConfirmationBeforeReporting() {
+        val videoFile = copySampleVideo()
+        var deleteReported = false
+        composeRule.setContent {
+            PlayerScreen(
+                videoPath = videoFile.absolutePath,
+                onBack = {},
+                onDelete = { deleteReported = true }
+            )
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("播放").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithText("删除视频").performClick()
+        composeRule.onNodeWithText("删除").performClick()
+
+        assertTrue(deleteReported)
+    }
+
     private fun positionMs(): Long =
         composeRule.onNodeWithTag("player-time")
             .fetchSemanticsNode()

@@ -116,7 +116,14 @@ fun VideoLibraryRoute() {
             ).absolutePath,
             onBack = { playingVideo = null },
             frameRate = currentPlayingVideo.frameRate,
-            frameRateMode = currentPlayingVideo.frameRateMode
+            frameRateMode = currentPlayingVideo.frameRateMode,
+            onDelete = {
+                scope.launch {
+                    deleteUseCase.delete(currentPlayingVideo.id)
+                    app.requestMetadataExport()
+                    playingVideo = null
+                }
+            }
         )
     } else if (showQuarantine) {
         QuarantineScreen(
