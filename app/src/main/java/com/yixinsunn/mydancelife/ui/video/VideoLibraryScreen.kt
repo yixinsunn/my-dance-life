@@ -26,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.yixinsunn.mydancelife.domain.DurationFormatter
 import com.yixinsunn.mydancelife.domain.VideoListItem
+import com.yixinsunn.mydancelife.domain.RestoreAvailability
+import com.yixinsunn.mydancelife.ui.settings.RestoreAction
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -34,7 +36,9 @@ fun VideoLibraryScreen(
     onImport: () -> Unit,
     onVideoClick: (Long) -> Unit,
     onVideoLongClick: (Long) -> Unit = {},
-    onOpenQuarantine: () -> Unit = {}
+    onOpenQuarantine: () -> Unit = {},
+    restoreAvailability: RestoreAvailability = RestoreAvailability.Unavailable.Checking,
+    onRestoreMetadata: () -> Unit = {}
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         OutlinedTextField(
@@ -58,6 +62,10 @@ fun VideoLibraryScreen(
             TextButton(onClick = onOpenQuarantine) {
                 Text("隔离区")
             }
+            RestoreAction(
+                availability = restoreAvailability,
+                onRestore = onRestoreMetadata
+            )
             Button(onClick = onImport) {
                 Text("导入")
             }

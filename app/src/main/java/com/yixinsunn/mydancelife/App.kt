@@ -70,4 +70,8 @@ class App : Application() {
             MetadataExporter.export(snapshot, File(filesDir, "backup"))
         }
     }
+
+    fun markDatabaseHealthy() {
+        databaseHealthy = true
+    }
 }

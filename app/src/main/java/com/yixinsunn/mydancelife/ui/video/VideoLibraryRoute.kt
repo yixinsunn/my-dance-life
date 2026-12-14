@@ -14,12 +14,15 @@ import androidx.compose.ui.platform.LocalContext
 import com.yixinsunn.mydancelife.App
 import com.yixinsunn.mydancelife.data.ContentUriResolver
 import com.yixinsunn.mydancelife.data.RoomImportVideoStore
+import com.yixinsunn.mydancelife.data.RoomRestoreVideoStore
+import com.yixinsunn.mydancelife.data.MetadataRestorer
 import com.yixinsunn.mydancelife.domain.BatchImportCoordinator
 import com.yixinsunn.mydancelife.domain.BatchUiState
 import com.yixinsunn.mydancelife.domain.DeleteVideoUseCase
 import com.yixinsunn.mydancelife.domain.ImportSource
 import com.yixinsunn.mydancelife.domain.ImportUseCase
 import com.yixinsunn.mydancelife.domain.QuarantineManager
+import com.yixinsunn.mydancelife.domain.RestoreGate
 import com.yixinsunn.mydancelife.domain.VideoListItem
 import com.yixinsunn.mydancelife.data.VideoEntity
 import com.yixinsunn.mydancelife.ui.import.BatchImportScreen
@@ -100,6 +103,7 @@ fun VideoLibraryRoute() {
     }
 
     val quarantineDirectory = remember { File(app.filesDir, "quarantine") }
+    val backupDirectory = remember { File(app.filesDir, "backup") }
     val currentBatchState = batchState
     if (showQuarantine) {
         QuarantineScreen(
@@ -137,6 +141,21 @@ fun VideoLibraryRoute() {
             onOpenQuarantine = {
                 quarantineEntries = QuarantineManager.list(quarantineDirectory)
                 showQuarantine = true
+            },
+            restoreAvailability = RestoreGate.evaluate(
+                databaseHealthy = app.databaseHealthy,
+                videoCount = videos.size,
+                hasBackup = backupDirectory.listFiles()?.isNotEmpty() == true
+            ),
+            onRestoreMetadata = {
+                scope.launch {
+                    MetadataRestorer.restore(
+                        backupDirectory = backupDirectory,
+                        store = RoomRestoreVideoStore(app.database.videoDao())
+                    )
+                    app.markDatabaseHealthy()
+                    app.requestMetadataExport()
+                }
             }
         )
     }
