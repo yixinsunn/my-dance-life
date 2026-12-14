@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -23,7 +24,8 @@ fun AlbumBrowseScreen(
     albums: List<Album>,
     onAllVideos: () -> Unit,
     onAlbumClick: (Album) -> Unit,
-    onImport: () -> Unit
+    onImport: () -> Unit,
+    onSearch: () -> Unit = {}
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -33,6 +35,9 @@ fun AlbumBrowseScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text("视频库", style = MaterialTheme.typography.titleLarge)
+            TextButton(onClick = onSearch) {
+                Text("搜索")
+            }
             Button(onClick = onImport) {
                 Text("导入")
             }

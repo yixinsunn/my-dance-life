@@ -33,6 +33,8 @@ import com.yixinsunn.mydancelife.domain.RichTextHtml
 import com.yixinsunn.mydancelife.domain.AlbumUseCase
 import com.yixinsunn.mydancelife.domain.GlobalNoteUseCase
 import com.yixinsunn.mydancelife.domain.TagUseCase
+import com.yixinsunn.mydancelife.domain.VideoSearchResult
+import com.yixinsunn.mydancelife.domain.VideoSearchUseCase
 import com.yixinsunn.mydancelife.data.VideoEntity
 import com.yixinsunn.mydancelife.ui.import.BatchImportScreen
 import com.yixinsunn.mydancelife.ui.import.DedupeDialog
@@ -41,6 +43,7 @@ import com.yixinsunn.mydancelife.ui.player.PlayerScreen
 import com.yixinsunn.mydancelife.ui.albums.AlbumBrowseScreen
 import com.yixinsunn.mydancelife.ui.detail.VideoDetailScreen
 import com.yixinsunn.mydancelife.ui.detail.VideoDetailUi
+import com.yixinsunn.mydancelife.ui.search.VideoSearchScreen
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
@@ -95,6 +98,7 @@ fun VideoLibraryRoute() {
     val albumUseCase = remember { AlbumUseCase(app.database.albumDao()) }
     val globalNoteUseCase = remember { GlobalNoteUseCase(app.database.globalNoteDao()) }
     val detailFrameLoader = remember { DetailFrameLoader(File(app.filesDir, "detailFrames")) }
+    val videoSearchUseCase = remember { VideoSearchUseCase(app.database.videoSearchDao()) }
     val allTags by remember { app.database.tagDao().observeAll() }
         .collectAsState(initial = emptyList())
 
@@ -103,6 +107,10 @@ fun VideoLibraryRoute() {
     var playingVideo by remember { mutableStateOf<VideoEntity?>(null) }
     var selectedVideoId by remember { mutableStateOf<Long?>(null) }
     var showQuarantine by remember { mutableStateOf(false) }
+    var showSearch by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var searchResult by remember { mutableStateOf<VideoSearchResult?>(null) }
+    var pendingSeekMs by remember { mutableStateOf(0L) }
     var quarantineEntries by remember { mutableStateOf(emptyList<String>()) }
     var pendingDuplicate by remember { mutableStateOf<ImportSource?>(null) }
     var pendingDecision by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
@@ -158,10 +166,14 @@ fun VideoLibraryRoute() {
                 File(app.filesDir, "videos"),
                 currentPlayingVideo.storedName
             ).absolutePath,
-            onBack = { playingVideo = null },
+            onBack = {
+                playingVideo = null
+                pendingSeekMs = 0L
+            },
             frameRate = currentPlayingVideo.frameRate,
             frameRateMode = currentPlayingVideo.frameRateMode,
             timelineNotes = timelineNotes,
+            startPositionMs = pendingSeekMs,
             onCreateNote = { positionMs, content ->
                 scope.launch {
                     timelineNoteUseCase.create(
@@ -220,7 +232,10 @@ fun VideoLibraryRoute() {
             allAlbums = albums.map { Album(it.id, it.name, it.parentId, it.sortOrder) },
             initialGlobalNote = RichTextHtml.fromHtml(detailGlobalNote?.content.orEmpty()),
             onBack = { selectedVideoId = null },
-            onPlay = { playingVideo = currentSelectedVideo },
+            onPlay = {
+                pendingSeekMs = 0L
+                playingVideo = currentSelectedVideo
+            },
             onAddTag = { tagId ->
                 scope.launch { tagUseCase.addTagToVideo(currentSelectedVideo.id, tagId) }
             },
@@ -236,6 +251,32 @@ fun VideoLibraryRoute() {
             onSaveGlobalNote = { model ->
                 globalNoteUseCase.save(currentSelectedVideo.id, model)
             }
+        )
+    } else if (showSearch) {
+        VideoSearchScreen(
+            query = searchQuery,
+            onQueryChange = { updated ->
+                searchQuery = updated
+                if (updated.isBlank()) {
+                    searchResult = null
+                } else {
+                    scope.launch {
+                        searchResult = videoSearchUseCase.search(updated)
+                    }
+                }
+            },
+            result = searchResult,
+            videoNames = allVideos.associate { it.id to it.originalName },
+            onVideoClick = { videoId ->
+                selectedVideoId = videoId
+                showSearch = false
+            },
+            onTimelineHitClick = { videoId, positionMs ->
+                pendingSeekMs = positionMs
+                playingVideo = allVideos.find { it.id == videoId }
+                showSearch = false
+            },
+            onBack = { showSearch = false }
         )
     } else if (showQuarantine) {
         QuarantineScreen(
@@ -260,7 +301,12 @@ fun VideoLibraryRoute() {
             albums = albums.map { Album(it.id, it.name, it.parentId, it.sortOrder) },
             onAllVideos = { selectedAlbumId = ALL_VIDEOS_ALBUM_ID },
             onAlbumClick = { album -> selectedAlbumId = album.id },
-            onImport = { launcher.launch(arrayOf("video/*")) }
+            onImport = { launcher.launch(arrayOf("video/*")) },
+            onSearch = {
+                searchQuery = ""
+                searchResult = null
+                showSearch = true
+            }
         )
     } else {
         VideoLibraryScreen(

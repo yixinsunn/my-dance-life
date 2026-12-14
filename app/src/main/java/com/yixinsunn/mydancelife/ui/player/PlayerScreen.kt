@@ -77,13 +77,15 @@ fun PlayerScreen(
     frameRateMode: String? = null,
     timelineNotes: List<TimelineNote> = emptyList(),
     onDelete: (() -> Unit)? = null,
-    onCreateNote: ((positionMs: Long, content: String) -> Unit)? = null
+    onCreateNote: ((positionMs: Long, content: String) -> Unit)? = null,
+    startPositionMs: Long = 0L
 ) {
     val context = LocalContext.current
-    val player = remember(videoPath) {
+    val player = remember(videoPath, startPositionMs) {
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(MediaItem.fromUri(Uri.fromFile(File(videoPath))))
             playWhenReady = false
+            if (startPositionMs > 0L) seekTo(startPositionMs)
             prepare()
         }
     }
