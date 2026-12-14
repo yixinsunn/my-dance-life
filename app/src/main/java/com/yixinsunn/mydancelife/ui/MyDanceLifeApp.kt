@@ -10,6 +10,8 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,7 +51,7 @@ fun MyDanceLifeApp() {
         ) {
             when (selectedTab) {
                 0 -> VideoLibraryPlaceholder()
-                else -> NotesPlaceholder()
+                else -> NotesScreen()
             }
         }
     }
@@ -80,11 +82,27 @@ private fun VideoLibraryPlaceholder() {
 }
 
 @Composable
-private fun NotesPlaceholder() {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Text("还没有笔记")
+private fun NotesScreen() {
+    var selectedSubTab by rememberSaveable { mutableIntStateOf(0) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        TabRow(selectedTabIndex = selectedSubTab) {
+            Tab(
+                selected = selectedSubTab == 0,
+                onClick = { selectedSubTab = 0 },
+                text = { Text("笔记") }
+            )
+            Tab(
+                selected = selectedSubTab == 1,
+                onClick = { selectedSubTab = 1 },
+                text = { Text("练习计划") }
+            )
+        }
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(if (selectedSubTab == 0) "还没有笔记" else "练习计划为空")
+        }
     }
 }
