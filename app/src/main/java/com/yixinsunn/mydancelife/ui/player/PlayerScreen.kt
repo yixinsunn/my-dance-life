@@ -33,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
@@ -44,6 +46,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import com.yixinsunn.mydancelife.domain.DurationFormatter
+import com.yixinsunn.mydancelife.domain.FrameStepPolicy
 import com.yixinsunn.mydancelife.domain.PlaybackSpeeds
 import com.yixinsunn.mydancelife.domain.SeekThrottle
 import java.io.File
@@ -52,7 +55,8 @@ import kotlinx.coroutines.delay
 @Composable
 fun PlayerScreen(
     videoPath: String,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    frameRate: Double? = null
 ) {
     val context = LocalContext.current
     val player = remember(videoPath) {
@@ -69,6 +73,7 @@ fun PlayerScreen(
     var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
     val draggingState = rememberUpdatedState(isDragging)
     val seekThrottle = remember { SeekThrottle(intervalMs = 100L) }
+    val frameStepMs = FrameStepPolicy.stepMs(frameRate)
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -129,6 +134,38 @@ fun PlayerScreen(
                 .align(Alignment.BottomCenter)
                 .padding(16.dp)
         ) {
+            Row {
+                TextButton(
+                    enabled = frameStepMs != null,
+                    onClick = {
+                        player.pause()
+                        val target = FrameStepPolicy.previousPosition(
+                            player.currentPosition,
+                            frameStepMs!!
+                        )
+                        player.setSeekParameters(SeekParameters.EXACT)
+                        player.seekTo(target)
+                        positionMs = target
+                    }
+                ) {
+                    Text("上一帧", color = Color.White)
+                }
+                TextButton(
+                    enabled = frameStepMs != null,
+                    onClick = {
+                        player.pause()
+                        val target = FrameStepPolicy.nextPosition(
+                            player.currentPosition,
+                            frameStepMs!!
+                        )
+                        player.setSeekParameters(SeekParameters.EXACT)
+                        player.seekTo(target)
+                        positionMs = target
+                    }
+                ) {
+                    Text("下一帧", color = Color.White)
+                }
+            }
             Text(
                 text = "倍速 ${PlaybackSpeeds.label(playbackSpeed)}",
                 color = Color.White,
@@ -152,7 +189,9 @@ fun PlayerScreen(
                 text = "${DurationFormatter.format(positionMs)} / " +
                     DurationFormatter.format(durationMs),
                 color = Color.White,
-                modifier = Modifier.testTag("player-time")
+                modifier = Modifier
+                    .testTag("player-time")
+                    .semantics { stateDescription = positionMs.toString() }
             )
             Slider(
                 value = if (durationMs > 0) {

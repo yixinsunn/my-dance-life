@@ -2,6 +2,7 @@ package com.yixinsunn.mydancelife.ui.player
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -104,6 +105,47 @@ class PlayerScreenTest {
         assertTrue(speedText.contains("1.5x"))
         assertTrue(positionSeconds() >= secondsBefore)
     }
+
+    @Test
+    fun frameSteppingAdvancesAndRewindsWhenPaused() {
+        val videoFile = copySampleVideo()
+        composeRule.setContent {
+            PlayerScreen(videoPath = videoFile.absolutePath, onBack = {}, frameRate = 30.0)
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("播放").fetchSemanticsNodes().isNotEmpty()
+        }
+        val initialPosition = positionMs()
+
+        composeRule.onNodeWithText("下一帧").performClick()
+        composeRule.waitUntil(2_000) { positionMs() > initialPosition }
+        val afterNext = positionMs()
+        assertTrue(afterNext - initialPosition in 20L..50L)
+
+        composeRule.onNodeWithText("上一帧").performClick()
+        composeRule.waitUntil(2_000) { positionMs() < afterNext }
+        assertTrue(positionMs() <= initialPosition + 5L)
+    }
+
+    @Test
+    fun frameSteppingIsDisabledWhenFrameRateUnknown() {
+        val videoFile = copySampleVideo()
+        composeRule.setContent {
+            PlayerScreen(videoPath = videoFile.absolutePath, onBack = {})
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("播放").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithText("下一帧").assertIsNotEnabled()
+        composeRule.onNodeWithText("上一帧").assertIsNotEnabled()
+    }
+
+    private fun positionMs(): Long =
+        composeRule.onNodeWithTag("player-time")
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.StateDescription]
+            .toLong()
 
     private fun positionSeconds(): Int {
         val text = composeRule.onNodeWithTag("player-time")
