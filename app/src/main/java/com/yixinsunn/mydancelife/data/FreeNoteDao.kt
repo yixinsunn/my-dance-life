@@ -24,4 +24,10 @@ interface FreeNoteDao {
 
     @Delete
     suspend fun delete(note: FreeNoteEntity)
+
+    @Query(
+        "SELECT * FROM free_notes WHERE contentPlain LIKE '%' || :pattern || '%' " +
+            "ESCAPE '\\' ORDER BY updatedAt DESC"
+    )
+    suspend fun searchByPlain(pattern: String): List<FreeNoteEntity>
 }

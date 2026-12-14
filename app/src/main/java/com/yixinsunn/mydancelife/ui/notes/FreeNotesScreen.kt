@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -29,10 +30,20 @@ fun FreeNotesScreen(
     notes: List<FreeNote>,
     onCreate: (RichTextModel) -> Unit,
     onUpdate: (Long, RichTextModel) -> Unit,
-    onDelete: (Long) -> Unit
+    onDelete: (Long) -> Unit,
+    onSearch: () -> Unit = {},
+    pendingEditNote: FreeNote? = null,
+    onPendingEditConsumed: () -> Unit = {}
 ) {
     var showCreate by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<FreeNote?>(null) }
+
+    LaunchedEffect(pendingEditNote?.id) {
+        if (pendingEditNote != null) {
+            editing = pendingEditNote
+            onPendingEditConsumed()
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Row(
@@ -40,6 +51,7 @@ fun FreeNotesScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text("笔记", style = MaterialTheme.typography.titleLarge)
+            TextButton(onClick = onSearch) { Text("搜索") }
             Button(onClick = { showCreate = true }) {
                 Text("新建笔记")
             }
