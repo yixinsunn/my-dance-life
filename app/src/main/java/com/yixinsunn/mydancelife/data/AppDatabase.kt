@@ -12,9 +12,10 @@ import androidx.room.RoomDatabase
         VideoAlbumEntity::class,
         TimelineNoteEntity::class,
         GlobalNoteEntity::class,
-        FreeNoteEntity::class
+        FreeNoteEntity::class,
+        PlanEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
