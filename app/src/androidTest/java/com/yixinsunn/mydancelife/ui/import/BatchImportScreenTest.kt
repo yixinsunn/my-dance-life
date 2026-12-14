@@ -27,7 +27,8 @@ class BatchImportScreenTest {
                     failures = emptyList(),
                     finished = false
                 ),
-                onCancel = {}
+                onCancel = {},
+                onDone = {}
             )
         }
 
@@ -37,6 +38,7 @@ class BatchImportScreenTest {
 
     @Test
     fun showsFinishedSummaryWithFailures() {
+        var done = false
         composeRule.setContent {
             BatchImportScreen(
                 state = BatchUiState(
@@ -47,13 +49,16 @@ class BatchImportScreenTest {
                     failures = listOf(BatchFailure("broken.mp4", "格式不支持")),
                     finished = true
                 ),
-                onCancel = {}
+                onCancel = {},
+                onDone = { done = true }
             )
         }
 
         composeRule.onNodeWithText("导入完成").assertIsDisplayed()
         composeRule.onNodeWithText("成功 1 · 失败 1").assertIsDisplayed()
         composeRule.onNodeWithText("broken.mp4：格式不支持").assertIsDisplayed()
+        composeRule.onNodeWithText("完成").performClick()
+        assertTrue(done)
     }
 
     @Test
@@ -69,7 +74,8 @@ class BatchImportScreenTest {
                     failures = emptyList(),
                     finished = false
                 ),
-                onCancel = { cancelled = true }
+                onCancel = { cancelled = true },
+                onDone = {}
             )
         }
 

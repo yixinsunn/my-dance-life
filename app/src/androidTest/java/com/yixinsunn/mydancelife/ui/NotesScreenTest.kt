@@ -1,5 +1,6 @@
 package com.yixinsunn.mydancelife.ui
 
+import androidx.compose.material3.Text
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -15,7 +16,7 @@ class NotesScreenTest {
 
     @Test
     fun notesSubTabIsDefault() {
-        composeRule.setContent { MyDanceLifeApp() }
+        composeRule.setContent { MyDanceLifeApp(videoLibraryContent = { Text("视频库占位") }) }
 
         composeRule.onNodeWithText("笔记").performClick()
 
@@ -24,7 +25,7 @@ class NotesScreenTest {
 
     @Test
     fun switchesToPracticePlanSubTab() {
-        composeRule.setContent { MyDanceLifeApp() }
+        composeRule.setContent { MyDanceLifeApp(videoLibraryContent = { Text("视频库占位") }) }
         composeRule.onNodeWithText("笔记").performClick()
 
         composeRule.onNodeWithText("练习计划").performClick()
@@ -35,7 +36,9 @@ class NotesScreenTest {
     @Test
     fun selectedSubTabSurvivesStateRestoration() {
         val restorationTester = StateRestorationTester(composeRule)
-        restorationTester.setContent { MyDanceLifeApp() }
+        restorationTester.setContent {
+            MyDanceLifeApp(videoLibraryContent = { Text("视频库占位") })
+        }
         composeRule.onNodeWithText("笔记").performClick()
         composeRule.onNodeWithText("练习计划").performClick()
 

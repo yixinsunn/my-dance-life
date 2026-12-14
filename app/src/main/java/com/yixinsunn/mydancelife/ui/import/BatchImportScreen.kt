@@ -16,7 +16,8 @@ import com.yixinsunn.mydancelife.domain.BatchUiState
 @Composable
 fun BatchImportScreen(
     state: BatchUiState,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    onDone: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -29,6 +30,9 @@ fun BatchImportScreen(
             Text(text = "成功 ${state.successCount} · 失败 ${state.failures.size}")
             state.failures.forEach { failure ->
                 Text(text = "${failure.displayName}：${failure.reason}")
+            }
+            Button(onClick = onDone) {
+                Text(text = "完成")
             }
         } else {
             Text(text = "正在导入 ${state.currentIndex}/${state.total}")

@@ -1,5 +1,7 @@
 package com.yixinsunn.mydancelife.ui
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -15,7 +17,7 @@ class AppNavigationTest {
 
     @Test
     fun showsVideoLibraryTabByDefault() {
-        composeRule.setContent { MyDanceLifeApp() }
+        composeRule.setContent { MyDanceLifeApp(videoLibraryContent = { FakeVideoLibrary() }) }
 
         composeRule.onNodeWithText("搜索视频、标签或笔记").assertIsDisplayed()
         composeRule.onNodeWithText("还没有视频").assertIsDisplayed()
@@ -23,7 +25,7 @@ class AppNavigationTest {
 
     @Test
     fun switchesToNotesTab() {
-        composeRule.setContent { MyDanceLifeApp() }
+        composeRule.setContent { MyDanceLifeApp(videoLibraryContent = { FakeVideoLibrary() }) }
 
         composeRule.onNodeWithText("笔记").performClick()
 
@@ -33,11 +35,19 @@ class AppNavigationTest {
     @Test
     fun selectedTabSurvivesStateRestoration() {
         val restorationTester = StateRestorationTester(composeRule)
-        restorationTester.setContent { MyDanceLifeApp() }
+        restorationTester.setContent { MyDanceLifeApp(videoLibraryContent = { FakeVideoLibrary() }) }
 
         composeRule.onNodeWithText("笔记").performClick()
         restorationTester.emulateSavedInstanceStateRestore()
 
         composeRule.onNodeWithText("还没有笔记").assertIsDisplayed()
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun FakeVideoLibrary() {
+    Column {
+        Text("搜索视频、标签或笔记")
+        Text("还没有视频")
     }
 }

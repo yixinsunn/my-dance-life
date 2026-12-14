@@ -21,7 +21,9 @@ import com.yixinsunn.mydancelife.ui.video.VideoLibraryRoute
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun MyDanceLifeApp() {
+fun MyDanceLifeApp(
+    videoLibraryContent: @Composable () -> Unit = { VideoLibraryRoute() }
+) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
     Scaffold(
@@ -48,7 +50,7 @@ fun MyDanceLifeApp() {
                 .padding(innerPadding)
         ) {
             when (selectedTab) {
-                0 -> VideoLibraryRoute()
+                0 -> videoLibraryContent()
                 else -> NotesScreen()
             }
         }
