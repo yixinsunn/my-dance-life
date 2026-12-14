@@ -97,3 +97,5 @@
 - Lint 3 warnings：`mipmap-anydpi-v26` 目录冗余、`R.string.app_ready` 未使用、v26 自适应图标缺少 monochrome。
 - 中文文案资源化、无障碍/暗色模式验证、`AlbumBrowseScreen` 死代码清理、早期记录的真机 Compose flaky 观察。
 - 清理 `mipmap-anydpi-v26`、删除未使用字符串和死代码属于删除/移动文件操作，按约束需用户明确同意后执行。
+- 发布迁移风险：真机此前安装的是 debug 签名 APK，新 release APK 使用独立 release 密钥，不能直接覆盖升级；为避免删除本地数据未执行卸载，需用户确认后续签名/升级策略。
+- 工具稳定性：多 Lint 任务并行时曾出现 Android Lint 自身 Kotlin FIR 分析崩溃；改用 `--no-parallel` 后 0 errors，后续 CI/交付验证建议串行运行 Lint。
