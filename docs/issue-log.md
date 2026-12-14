@@ -84,3 +84,16 @@
 > 签名密钥保存在本机 `keystore/my-dance-life-release.jks`（已忽略，不提交）。后续升级必须沿用同一密钥，否则侧载覆盖安装会因签名不一致失败。
 
 > P1-7 输入限制为防御性产品上限；既有历史数据不会删除或截断，仅在新增/编辑时拒绝越界输入。
+
+## QA 第五轮 P2 部分处理（2026-12-15）
+
+| 项目 | 状态/处理 | 验证证据 |
+|---|---|---|
+| 应用图标 | ✅ 已有自适应图标资源（v26 与 v33 monochrome 变体），Manifest 已引用 `@mipmap/ic_launcher` | `ManifestPermissionTest#appDeclaresLauncherIconAndDisablesBackup` 通过；release APK 清单审计确认 `android:icon` 存在 |
+| Android 12+ 备份/设备迁移 | ✅ 新增 `xml/data_extraction_rules.xml`，对 cloud backup 与 device transfer 全域名排除；Manifest 设置 `allowBackup=false`、`fullBackupContent=false`、`dataExtractionRules` | `ManifestPermissionTest#appProvidesDataExtractionRules` 通过；release APK 清单审计确认 `dataExtractionRules` 与 `fullBackupContent=false` 存在 |
+
+**仍待处理的 P2（未擅自删除）**：
+
+- Lint 3 warnings：`mipmap-anydpi-v26` 目录冗余、`R.string.app_ready` 未使用、v26 自适应图标缺少 monochrome。
+- 中文文案资源化、无障碍/暗色模式验证、`AlbumBrowseScreen` 死代码清理、早期记录的真机 Compose flaky 观察。
+- 清理 `mipmap-anydpi-v26`、删除未使用字符串和死代码属于删除/移动文件操作，按约束需用户明确同意后执行。
