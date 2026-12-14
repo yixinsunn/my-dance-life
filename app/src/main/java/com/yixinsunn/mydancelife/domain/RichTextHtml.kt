@@ -101,9 +101,20 @@ object RichTextHtml {
             }
         }
         text.append(unescape(html.substring(lastIndex)))
+        val mergedSpans = spans
+            .groupBy { it.start to it.end }
+            .map { (range, group) ->
+                RichTextSpan(
+                    start = range.first,
+                    end = range.second,
+                    bold = group.any { it.bold },
+                    size = group.firstNotNullOfOrNull { it.size },
+                    color = group.firstNotNullOfOrNull { it.color }
+                )
+            }
         return RichTextModel(
             text = text.toString(),
-            spans = spans.sortedBy { it.start }
+            spans = mergedSpans.sortedBy { it.start }
         )
     }
 

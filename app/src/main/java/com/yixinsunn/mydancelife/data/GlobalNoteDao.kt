@@ -1,0 +1,22 @@
+package com.yixinsunn.mydancelife.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface GlobalNoteDao {
+
+    @Query("SELECT * FROM global_notes WHERE videoId = :videoId LIMIT 1")
+    fun observeForVideo(videoId: Long): Flow<GlobalNoteEntity?>
+
+    @Query("SELECT * FROM global_notes WHERE videoId = :videoId LIMIT 1")
+    suspend fun getForVideo(videoId: Long): GlobalNoteEntity?
+
+    @Query("DELETE FROM global_notes WHERE videoId = :videoId")
+    suspend fun deleteForVideo(videoId: Long)
+
+    @Insert
+    suspend fun insert(note: GlobalNoteEntity): Long
+}
