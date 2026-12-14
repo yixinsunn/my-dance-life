@@ -27,12 +27,16 @@ import com.yixinsunn.mydancelife.domain.QuarantineManager
 import com.yixinsunn.mydancelife.domain.RestoreGate
 import com.yixinsunn.mydancelife.domain.TimelineNoteUseCase
 import com.yixinsunn.mydancelife.domain.VideoListItem
+import com.yixinsunn.mydancelife.domain.Tag
+import com.yixinsunn.mydancelife.domain.RichTextHtml
 import com.yixinsunn.mydancelife.data.VideoEntity
 import com.yixinsunn.mydancelife.ui.import.BatchImportScreen
 import com.yixinsunn.mydancelife.ui.import.DedupeDialog
 import com.yixinsunn.mydancelife.ui.settings.QuarantineScreen
 import com.yixinsunn.mydancelife.ui.player.PlayerScreen
 import com.yixinsunn.mydancelife.ui.albums.AlbumBrowseScreen
+import com.yixinsunn.mydancelife.ui.detail.VideoDetailScreen
+import com.yixinsunn.mydancelife.ui.detail.VideoDetailUi
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
@@ -84,6 +88,7 @@ fun VideoLibraryRoute() {
     var batchState by remember { mutableStateOf<BatchUiState?>(null) }
     var pendingDelete by remember { mutableStateOf<VideoEntity?>(null) }
     var playingVideo by remember { mutableStateOf<VideoEntity?>(null) }
+    var selectedVideoId by remember { mutableStateOf<Long?>(null) }
     var showQuarantine by remember { mutableStateOf(false) }
     var quarantineEntries by remember { mutableStateOf(emptyList<String>()) }
     var pendingDuplicate by remember { mutableStateOf<ImportSource?>(null) }
@@ -130,6 +135,7 @@ fun VideoLibraryRoute() {
     val backupDirectory = remember { File(app.filesDir, "backup") }
     val currentBatchState = batchState
     val currentPlayingVideo = playingVideo
+    val currentSelectedVideo = selectedVideoId?.let { id -> allVideos.find { it.id == id } }
     if (currentPlayingVideo != null) {
         val timelineNotes by remember(currentPlayingVideo.id) {
             timelineNoteRepository.observe(currentPlayingVideo.id)
@@ -157,8 +163,34 @@ fun VideoLibraryRoute() {
                     deleteUseCase.delete(currentPlayingVideo.id)
                     app.requestMetadataExport()
                     playingVideo = null
+                    selectedVideoId = null
                 }
             }
+        )
+    } else if (currentSelectedVideo != null) {
+        val detailTags by remember(currentSelectedVideo.id) {
+            app.database.tagDao().observeTagsForVideo(currentSelectedVideo.id)
+        }.collectAsState(initial = emptyList())
+        val detailAlbums by remember(currentSelectedVideo.id) {
+            app.database.albumDao().observeAlbumsForVideo(currentSelectedVideo.id)
+        }.collectAsState(initial = emptyList())
+        val detailGlobalNote by remember(currentSelectedVideo.id) {
+            app.database.globalNoteDao().observeForVideo(currentSelectedVideo.id)
+        }.collectAsState(initial = null)
+        VideoDetailScreen(
+            detail = VideoDetailUi(
+                id = currentSelectedVideo.id,
+                displayName = currentSelectedVideo.originalName,
+                durationMs = currentSelectedVideo.durationMs,
+                thumbPath = currentSelectedVideo.thumbPath,
+                tags = detailTags.map { Tag(it.id, it.name) },
+                albums = detailAlbums.map { Album(it.id, it.name, it.parentId, it.sortOrder) },
+                globalNoteText = detailGlobalNote?.content
+                    ?.let { RichTextHtml.fromHtml(it).text }
+                    .orEmpty()
+            ),
+            onBack = { selectedVideoId = null },
+            onPlay = { playingVideo = currentSelectedVideo }
         )
     } else if (showQuarantine) {
         QuarantineScreen(
@@ -197,7 +229,7 @@ fun VideoLibraryRoute() {
             },
             onImport = { launcher.launch(arrayOf("video/*")) },
             onVideoClick = { videoId ->
-                playingVideo = allVideos.find { it.id == videoId }
+                selectedVideoId = videoId
             },
             onVideoLongClick = { videoId ->
                 pendingDelete = allVideos.find { it.id == videoId }

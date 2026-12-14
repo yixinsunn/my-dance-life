@@ -42,4 +42,10 @@ interface TagDao {
         tagNames: List<String>,
         tagCount: Int
     ): Flow<List<VideoEntity>>
+
+    @Query(
+        "SELECT t.* FROM tags t INNER JOIN video_tags vt ON t.id = vt.tagId " +
+            "WHERE vt.videoId = :videoId ORDER BY t.name ASC"
+    )
+    fun observeTagsForVideo(videoId: Long): Flow<List<TagEntity>>
 }
