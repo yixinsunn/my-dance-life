@@ -14,6 +14,8 @@ class App : Application() {
 
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    val database by lazy { DatabaseFactory.create(this) }
+
     @Volatile
     var databaseHealthy: Boolean? = null
         private set

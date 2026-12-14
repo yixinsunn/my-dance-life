@@ -1,14 +1,11 @@
 package com.yixinsunn.mydancelife.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -20,6 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.yixinsunn.mydancelife.ui.video.VideoLibraryRoute
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -50,33 +48,9 @@ fun MyDanceLifeApp() {
                 .padding(innerPadding)
         ) {
             when (selectedTab) {
-                0 -> VideoLibraryPlaceholder()
+                0 -> VideoLibraryRoute()
                 else -> NotesScreen()
             }
-        }
-    }
-}
-
-@Composable
-private fun VideoLibraryPlaceholder() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        OutlinedTextField(
-            value = "",
-            onValueChange = {},
-            readOnly = true,
-            placeholder = { Text("搜索视频、标签或笔记") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("还没有视频")
         }
     }
 }

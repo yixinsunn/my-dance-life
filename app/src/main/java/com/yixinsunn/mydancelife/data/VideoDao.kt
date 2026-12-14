@@ -3,6 +3,7 @@ package com.yixinsunn.mydancelife.data
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface VideoDao {
@@ -14,6 +15,9 @@ interface VideoDao {
 
     @Query("SELECT * FROM videos ORDER BY takenAt DESC")
     suspend fun getAll(): List<VideoEntity>
+
+    @Query("SELECT * FROM videos ORDER BY takenAt DESC")
+    fun getAllFlow(): Flow<List<VideoEntity>>
 
     @Query("SELECT * FROM videos WHERE sizeBytes = :sizeBytes AND durationMs = :durationMs")
     suspend fun findBySizeAndDuration(sizeBytes: Long, durationMs: Long): List<VideoEntity>

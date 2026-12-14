@@ -1,0 +1,74 @@
+package com.yixinsunn.mydancelife.ui.video
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.yixinsunn.mydancelife.domain.VideoListItem
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class VideoLibraryScreenTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun showsEmptyStateWhenNoVideos() {
+        composeRule.setContent {
+            VideoLibraryScreen(items = emptyList(), onImport = {}, onVideoClick = {})
+        }
+
+        composeRule.onNodeWithText("还没有视频").assertIsDisplayed()
+        composeRule.onNodeWithText("导入").assertIsDisplayed()
+    }
+
+    @Test
+    fun rendersNameAndFormattedDurationForEachVideo() {
+        composeRule.setContent {
+            VideoLibraryScreen(
+                items = listOf(
+                    VideoListItem(id = 1, displayName = "battle.mp4", durationMs = 39_000),
+                    VideoListItem(id = 2, displayName = "cypher.mp4", durationMs = 65_000)
+                ),
+                onImport = {},
+                onVideoClick = {}
+            )
+        }
+
+        composeRule.onNodeWithText("battle.mp4").assertIsDisplayed()
+        composeRule.onNodeWithText("00:39").assertIsDisplayed()
+        composeRule.onNodeWithText("cypher.mp4").assertIsDisplayed()
+        composeRule.onNodeWithText("01:05").assertIsDisplayed()
+    }
+
+    @Test
+    fun importButtonReportsClick() {
+        var imported = false
+        composeRule.setContent {
+            VideoLibraryScreen(items = emptyList(), onImport = { imported = true }, onVideoClick = {})
+        }
+
+        composeRule.onNodeWithText("导入").performClick()
+
+        assertTrue(imported)
+    }
+
+    @Test
+    fun videoClickReportsId() {
+        var clickedId = 0L
+        composeRule.setContent {
+            VideoLibraryScreen(
+                items = listOf(VideoListItem(id = 7, displayName = "battle.mp4", durationMs = 39_000)),
+                onImport = {},
+                onVideoClick = { clickedId = it }
+            )
+        }
+
+        composeRule.onNodeWithText("battle.mp4").performClick()
+
+        assertEquals(7L, clickedId)
+    }
+}
