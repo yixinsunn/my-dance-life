@@ -82,8 +82,15 @@ class RoomRestoreVideoStore(
                     )
                 }
             )
+            val latestGlobalNotes = snapshot.globalNotes
+                .groupBy { it.videoId }
+                .map { (_, notes) ->
+                    notes.maxWithOrNull(
+                        compareBy<GlobalNoteExport> { it.updatedAt }.thenBy { it.id }
+                    )!!
+                }
             database.globalNoteDao().insertAll(
-                snapshot.globalNotes.map {
+                latestGlobalNotes.map {
                     GlobalNoteEntity(it.id, it.videoId, it.content, it.contentPlain, it.updatedAt)
                 }
             )

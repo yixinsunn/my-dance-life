@@ -46,8 +46,8 @@ class FramePreviewCacheTest {
 
     @Test
     fun cacheUsesByteBudgetRatherThanTenEntryCap() {
-        repeat(20) { index ->
-            FramePreviewCache.get(videoFile.absolutePath, index * 400L)
+        repeat(11) { index ->
+            FramePreviewCache.get(videoFile.absolutePath, index * 500L)
         }
 
         assertTrue(FramePreviewCache.size() > 10)

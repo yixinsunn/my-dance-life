@@ -109,4 +109,45 @@ class RestoreSanitizationTest {
 
         assertNull(database.videoDao().getById(1)?.frameRate)
     }
+
+    @Test
+    fun duplicateGlobalNotesAreDeduplicatedDuringRestore() = runBlocking {
+        val snapshot = MetadataSnapshot(
+            schemaVersion = 3,
+            exportedAt = 1_000L,
+            videos = listOf(
+                VideoExport(
+                    id = 1,
+                    storedName = "s.mp4",
+                    originalName = "v.mp4",
+                    durationMs = 39_000,
+                    sizeBytes = 1024,
+                    takenAt = 1,
+                    importedAt = 1
+                )
+            ),
+            globalNotes = listOf(
+                GlobalNoteExport(
+                    id = 1,
+                    videoId = 1,
+                    content = "旧内容",
+                    contentPlain = "旧内容",
+                    updatedAt = 1
+                ),
+                GlobalNoteExport(
+                    id = 2,
+                    videoId = 1,
+                    content = "新内容",
+                    contentPlain = "新内容",
+                    updatedAt = 2
+                )
+            )
+        )
+
+        RoomRestoreVideoStore(database).restoreFull(snapshot)
+
+        val notes = database.globalNoteDao().getAll()
+        assertEquals(1, notes.size)
+        assertEquals("新内容", notes.single().contentPlain)
+    }
 }

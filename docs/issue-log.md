@@ -167,3 +167,20 @@
 - VFR/高帧率逐帧精度与 A 点关键帧吸附的真实规格证据。
 - 既有 Lint warnings、中文文案资源化、无障碍/暗色、死代码清理；文件删除/移动按约束等待用户确认。
 - Activity 级完整主链路 E2E、500MB/4K/HEVC/MOV 真机端到端验收和 16 条手工正反例复验。
+
+## QA 第九轮最终回归修复（2026-12-15）
+
+| 项 | 修复 | 验证证据 |
+|---|---|---|
+| 旧备份重复全局笔记 | `RoomRestoreVideoStore` 恢复时按 `videoId` 去重，仅保留 `updatedAt` 最新的一条（相同时间按 id 取最大） | `RestoreSanitizationTest#duplicateGlobalNotesAreDeduplicatedDuringRestore` 通过；恢复全量 3/3 通过 |
+| 真机长套件资源稳定性 | `FramePreviewCacheTest` 从连续解码 20 帧调整为 11 个不同帧，仍严格超过旧 10 条目上限并验证字节预算，降低系统杀进程风险 | 单独运行及最终全量真机 `179/179` 通过 |
+
+**最终验证**：JVM `144/144`、真机 instrumentation `179/179`、debug/release 编译通过、Lint 0 errors（debug 2 warnings / release 3 warnings）；release APK v2 签名有效、无网络权限、已安装真机并冷启动成功。
+
+**仍保留为交付后增强/验收项**：
+
+- Room `global_notes.videoId` 唯一索引、`albums.parentId` 自引用约束需要单独 v3→v4 迁移；当前应用写入路径已用 `@Transaction` 替换并在恢复时去重。
+- 损坏库恢复在“预检可解码后、最终 DB 写入 I/O 失败”的极端窗口仍存在。
+- VFR/高帧率逐帧精度和 A 点关键帧吸附需要真实规格素材进一步验收。
+- Lint warnings、中文文案资源化、无障碍/暗色、死代码清理；文件删除/移动按约束等待用户确认。
+- Activity 级完整主链路 E2E、500MB/4K/HEVC/MOV 真机端到端验收和 16 条手工正反例复验。
