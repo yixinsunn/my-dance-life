@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -19,7 +20,13 @@ import androidx.compose.ui.unit.dp
 import com.yixinsunn.mydancelife.domain.Album
 import com.yixinsunn.mydancelife.domain.DurationFormatter
 import com.yixinsunn.mydancelife.domain.Tag
+import com.yixinsunn.mydancelife.domain.RichTextModel
 import com.yixinsunn.mydancelife.ui.video.VideoThumbnail
+import com.yixinsunn.mydancelife.ui.editor.GlobalNoteEditor
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 
 data class VideoDetailUi(
     val id: Long,
@@ -34,9 +41,21 @@ data class VideoDetailUi(
 @Composable
 fun VideoDetailScreen(
     detail: VideoDetailUi,
+    allTags: List<Tag> = emptyList(),
+    allAlbums: List<Album> = emptyList(),
+    initialGlobalNote: RichTextModel = RichTextModel("", emptyList()),
     onBack: () -> Unit,
-    onPlay: () -> Unit
+    onPlay: () -> Unit,
+    onAddTag: (Long) -> Unit = {},
+    onRemoveTag: (Long) -> Unit = {},
+    onAddToAlbum: (Long) -> Unit = {},
+    onRemoveFromAlbum: (Long) -> Unit = {},
+    onSaveGlobalNote: suspend (RichTextModel) -> Unit = {}
 ) {
+    var showTagDialog by remember { mutableStateOf(false) }
+    var showAlbumDialog by remember { mutableStateOf(false) }
+    var showNoteDialog by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -66,6 +85,9 @@ fun VideoDetailScreen(
                 }
             }
         }
+        TextButton(onClick = { showTagDialog = true }) {
+            Text("管理标签")
+        }
 
         Text("相簿", style = MaterialTheme.typography.titleSmall)
         if (detail.albums.isEmpty()) {
@@ -77,15 +99,86 @@ fun VideoDetailScreen(
                 }
             }
         }
+        TextButton(onClick = { showAlbumDialog = true }) {
+            Text("管理相簿")
+        }
 
         Text("全局笔记", style = MaterialTheme.typography.titleSmall)
         Text(
             if (detail.globalNoteText.isBlank()) "还没有全局笔记"
             else detail.globalNoteText
         )
+        TextButton(onClick = { showNoteDialog = true }) {
+            Text("编辑全局笔记")
+        }
 
         Button(onClick = onPlay) {
             Text("播放")
         }
+    }
+
+    if (showTagDialog) {
+        AlertDialog(
+            onDismissRequest = { showTagDialog = false },
+            title = { Text("管理标签") },
+            text = {
+                Column {
+                    allTags.forEach { tag ->
+                        val selected = detail.tags.any { it.id == tag.id }
+                        TextButton(
+                            onClick = {
+                                if (selected) onRemoveTag(tag.id) else onAddTag(tag.id)
+                            }
+                        ) {
+                            Text(if (selected) "移除 ${tag.name}" else "添加 ${tag.name}")
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showTagDialog = false }) { Text("关闭") }
+            }
+        )
+    }
+
+    if (showAlbumDialog) {
+        AlertDialog(
+            onDismissRequest = { showAlbumDialog = false },
+            title = { Text("管理相簿") },
+            text = {
+                Column {
+                    allAlbums.forEach { album ->
+                        val selected = detail.albums.any { it.id == album.id }
+                        TextButton(
+                            onClick = {
+                                if (selected) onRemoveFromAlbum(album.id)
+                                else onAddToAlbum(album.id)
+                            }
+                        ) {
+                            Text(if (selected) "移出 ${album.name}" else "加入 ${album.name}")
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAlbumDialog = false }) { Text("关闭") }
+            }
+        )
+    }
+
+    if (showNoteDialog) {
+        AlertDialog(
+            onDismissRequest = { showNoteDialog = false },
+            title = { Text("全局笔记") },
+            text = {
+                GlobalNoteEditor(
+                    initialModel = initialGlobalNote,
+                    onSave = onSaveGlobalNote
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showNoteDialog = false }) { Text("关闭") }
+            }
+        )
     }
 }

@@ -29,6 +29,9 @@ import com.yixinsunn.mydancelife.domain.TimelineNoteUseCase
 import com.yixinsunn.mydancelife.domain.VideoListItem
 import com.yixinsunn.mydancelife.domain.Tag
 import com.yixinsunn.mydancelife.domain.RichTextHtml
+import com.yixinsunn.mydancelife.domain.AlbumUseCase
+import com.yixinsunn.mydancelife.domain.GlobalNoteUseCase
+import com.yixinsunn.mydancelife.domain.TagUseCase
 import com.yixinsunn.mydancelife.data.VideoEntity
 import com.yixinsunn.mydancelife.ui.import.BatchImportScreen
 import com.yixinsunn.mydancelife.ui.import.DedupeDialog
@@ -84,6 +87,11 @@ fun VideoLibraryRoute() {
     val timelineNoteUseCase = remember {
         TimelineNoteUseCase(app.database.timelineNoteDao())
     }
+    val tagUseCase = remember { TagUseCase(app.database.tagDao()) }
+    val albumUseCase = remember { AlbumUseCase(app.database.albumDao()) }
+    val globalNoteUseCase = remember { GlobalNoteUseCase(app.database.globalNoteDao()) }
+    val allTags by remember { app.database.tagDao().observeAll() }
+        .collectAsState(initial = emptyList())
 
     var batchState by remember { mutableStateOf<BatchUiState?>(null) }
     var pendingDelete by remember { mutableStateOf<VideoEntity?>(null) }
@@ -189,8 +197,26 @@ fun VideoLibraryRoute() {
                     ?.let { RichTextHtml.fromHtml(it).text }
                     .orEmpty()
             ),
+            allTags = allTags.map { Tag(it.id, it.name) },
+            allAlbums = albums.map { Album(it.id, it.name, it.parentId, it.sortOrder) },
+            initialGlobalNote = RichTextHtml.fromHtml(detailGlobalNote?.content.orEmpty()),
             onBack = { selectedVideoId = null },
-            onPlay = { playingVideo = currentSelectedVideo }
+            onPlay = { playingVideo = currentSelectedVideo },
+            onAddTag = { tagId ->
+                scope.launch { tagUseCase.addTagToVideo(currentSelectedVideo.id, tagId) }
+            },
+            onRemoveTag = { tagId ->
+                scope.launch { tagUseCase.removeTagFromVideo(currentSelectedVideo.id, tagId) }
+            },
+            onAddToAlbum = { albumId ->
+                scope.launch { albumUseCase.addVideoToAlbum(currentSelectedVideo.id, albumId) }
+            },
+            onRemoveFromAlbum = { albumId ->
+                scope.launch { albumUseCase.removeVideoFromAlbum(currentSelectedVideo.id, albumId) }
+            },
+            onSaveGlobalNote = { model ->
+                globalNoteUseCase.save(currentSelectedVideo.id, model)
+            }
         )
     } else if (showQuarantine) {
         QuarantineScreen(
