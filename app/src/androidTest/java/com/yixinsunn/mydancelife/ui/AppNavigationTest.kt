@@ -1,0 +1,43 @@
+package com.yixinsunn.mydancelife.ui
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import org.junit.Rule
+import org.junit.Test
+
+class AppNavigationTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun showsVideoLibraryTabByDefault() {
+        composeRule.setContent { MyDanceLifeApp() }
+
+        composeRule.onNodeWithText("搜索视频、标签或笔记").assertIsDisplayed()
+        composeRule.onNodeWithText("还没有视频").assertIsDisplayed()
+    }
+
+    @Test
+    fun switchesToNotesTab() {
+        composeRule.setContent { MyDanceLifeApp() }
+
+        composeRule.onNodeWithText("笔记").performClick()
+
+        composeRule.onNodeWithText("还没有笔记").assertIsDisplayed()
+    }
+
+    @Test
+    fun selectedTabSurvivesStateRestoration() {
+        val restorationTester = StateRestorationTester(composeRule)
+        restorationTester.setContent { MyDanceLifeApp() }
+
+        composeRule.onNodeWithText("笔记").performClick()
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        composeRule.onNodeWithText("还没有笔记").assertIsDisplayed()
+    }
+}

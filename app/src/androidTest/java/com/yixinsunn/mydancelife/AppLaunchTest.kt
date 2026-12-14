@@ -16,6 +16,6 @@ class AppLaunchTest {
 
     @Test
     fun appLaunchesAndShowsReadyState() {
-        composeRule.onNodeWithText("应用已就绪").assertIsDisplayed()
+        composeRule.onNodeWithText("还没有视频").assertIsDisplayed()
     }
 }
