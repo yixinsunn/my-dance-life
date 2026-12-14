@@ -20,12 +20,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -51,8 +53,6 @@ fun PlanScreen(
     var editingPlan by remember { mutableStateOf<Plan?>(null) }
     var editTitle by remember { mutableStateOf("") }
     var editDetail by remember { mutableStateOf(RichTextModel("", emptyList())) }
-    val rowHeightPx = with(LocalDensity.current) { 56.dp.toPx() }
-
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -69,21 +69,29 @@ fun PlanScreen(
             LazyColumn {
                 items(plans, key = { it.id }) { plan ->
                     var dragY by remember { mutableFloatStateOf(0f) }
-                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    var itemHeightPx by remember { mutableIntStateOf(0) }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                            .onSizeChanged { itemHeightPx = it.height }
+                            .testTag("plan-item-${plan.id}")
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = "≡",
                             modifier = Modifier
                                 .padding(horizontal = 8.dp)
                                 .testTag("drag-handle-${plan.id}")
-                                .pointerInput(plan.id, plans) {
+                                .pointerInput(plan.id, plans, itemHeightPx) {
                                     detectDragGestures(
                                         onDrag = { change, dragAmount ->
                                             change.consume()
                                             dragY += dragAmount.y
                                         },
                                         onDragEnd = {
-                                            val offset = (dragY / rowHeightPx).roundToInt()
+                                            val rowHeight = itemHeightPx.coerceAtLeast(1)
+                                            val offset = (dragY / rowHeight).roundToInt()
                                             dragY = 0f
                                             if (offset != 0) {
                                                 val from = plans.indexOfFirst { it.id == plan.id }

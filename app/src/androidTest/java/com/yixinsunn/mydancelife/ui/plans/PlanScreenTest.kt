@@ -168,4 +168,29 @@ class PlanScreenTest {
             actionBounds.top >= statusBounds.bottom - 1f
         )
     }
+
+    @Test
+    fun draggingThirdPlanUpByOneRowHeightMovesExactlyOnePosition() {
+        val planC = planB.copy(id = 3, title = "周日 cypher", sortOrder = 2.0)
+        var reordered: List<Long>? = null
+        composeRule.setContent {
+            PlanScreen(
+                plans = listOf(planA, planB, planC),
+                onCreate = {},
+                onPriorityChange = { _, _ -> },
+                onStatusChange = { _, _ -> },
+                onReorder = { reordered = it },
+                onDelete = {},
+                onUpdate = { _, _, _ -> }
+            )
+        }
+        val itemHeight = composeRule.onNodeWithTag("plan-item-3")
+            .fetchSemanticsNode().boundsInRoot.height
+
+        composeRule.onNodeWithTag("drag-handle-3").performTouchInput {
+            swipeUp(startY = centerY, endY = centerY - itemHeight * 1.2f, durationMillis = 200)
+        }
+
+        assertEquals(listOf(1L, 3L, 2L), reordered)
+    }
 }

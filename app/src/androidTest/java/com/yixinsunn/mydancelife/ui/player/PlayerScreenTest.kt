@@ -441,6 +441,21 @@ class PlayerScreenTest {
         assertEquals(1L, deletedNoteId)
     }
 
+    @Test
+    fun startsAtRequestedPositionForTimelineDeepLink() {
+        val videoFile = copySampleVideo()
+        composeRule.setContent {
+            PlayerScreen(
+                videoPath = videoFile.absolutePath,
+                onBack = {},
+                startPositionMs = 5_000L,
+                autoPlay = true
+            )
+        }
+
+        composeRule.waitUntil(5_000) { positionMs() >= 4_000L }
+    }
+
     private fun positionMs(): Long =
         composeRule.onNodeWithTag("player-time")
             .fetchSemanticsNode()

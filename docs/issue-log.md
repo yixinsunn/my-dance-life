@@ -51,3 +51,13 @@
 | 时间轴笔记编辑/删除 UI、详情页笔记列表入口缺失 | 仅数据层支持 | `PlayerScreen` 新增「笔记列表」弹窗（编辑/删除）；`VideoDetailScreen` 新增「时间轴笔记」区展示 | `PlayerScreenTest#noteListAllowsEditingAndDeletingNotes`、`VideoDetailScreenTest#rendersTimelineNotesSection` |
 
 **仍未处理（记录）**：路由级 E2E、真机 force-stop 持久化、并发压测、损坏 DB 启动→恢复 E2E、M0 spike（C01–C04）与 C24/C37/C55/C60 手工验收。
+
+## QA 第三轮修复记录（2026-12-14，按优先级收敛）
+
+| 优先级 | 项 | 状态/处理 |
+|---|---|---|
+| P1-2 | 计划拖拽行高按 56dp 计算，与两行新布局不符 | ✅ 已修复：Drag 偏移改为使用 `onSizeChanged` 实测行高；新增 `draggingThirdPlanUpByOneRowHeightMovesExactlyOnePosition` 测试 |
+| P1-1 | 路由级 E2E 缺失 | ✅ 部分补强：新增时间轴深链起始定位测试、`ImportChainIntegrationTest`（SAF URI 解析→导入→Room Flow 列表）、`DetailEditingPersistenceTest`（详情编辑→观察 Flow 刷新）；完整 UI 层 Activity 级 E2E 仍缺 |
+| P1-3 | 损坏 DB 启动→恢复无 E2E | ✅ 数据层闭环：新增 `CorruptDatabaseRecoveryTest`（损坏检测→RestoreGate→恢复进新库）；⚠️ 应用内损坏 DB 文件自动重建 Room 连接尚未实现，仍需处理 |
+| P1-4 | 并发/压力测试缺失 | ⏳ 未处理 |
+| P2 | Lint 3 warnings（dataExtractionRules / app_ready / 应用图标）、中文文案未资源化、无障碍/暗色未测、AlbumBrowseScreen 死代码、flaky 观察 | ⏳ 未处理 |
