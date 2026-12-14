@@ -17,6 +17,7 @@ import com.yixinsunn.mydancelife.data.RoomImportVideoStore
 import com.yixinsunn.mydancelife.data.RoomRestoreVideoStore
 import com.yixinsunn.mydancelife.data.MetadataRestorer
 import com.yixinsunn.mydancelife.data.RoomTimelineNoteRepository
+import com.yixinsunn.mydancelife.data.DetailFrameLoader
 import com.yixinsunn.mydancelife.domain.BatchImportCoordinator
 import com.yixinsunn.mydancelife.domain.BatchUiState
 import com.yixinsunn.mydancelife.domain.Album
@@ -45,6 +46,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flowOf
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun VideoLibraryRoute() {
@@ -90,6 +94,7 @@ fun VideoLibraryRoute() {
     val tagUseCase = remember { TagUseCase(app.database.tagDao()) }
     val albumUseCase = remember { AlbumUseCase(app.database.albumDao()) }
     val globalNoteUseCase = remember { GlobalNoteUseCase(app.database.globalNoteDao()) }
+    val detailFrameLoader = remember { DetailFrameLoader(File(app.filesDir, "detailFrames")) }
     val allTags by remember { app.database.tagDao().observeAll() }
         .collectAsState(initial = emptyList())
 
@@ -185,12 +190,26 @@ fun VideoLibraryRoute() {
         val detailGlobalNote by remember(currentSelectedVideo.id) {
             app.database.globalNoteDao().observeForVideo(currentSelectedVideo.id)
         }.collectAsState(initial = null)
+        val detailImagePath by produceState(
+            initialValue = currentSelectedVideo.thumbPath,
+            key1 = currentSelectedVideo.id
+        ) {
+            value = withContext(Dispatchers.IO) {
+                detailFrameLoader.loadOrGenerate(
+                    videoFile = File(
+                        File(app.filesDir, "videos"),
+                        currentSelectedVideo.storedName
+                    ),
+                    storedName = currentSelectedVideo.storedName
+                )?.absolutePath ?: currentSelectedVideo.thumbPath
+            }
+        }
         VideoDetailScreen(
             detail = VideoDetailUi(
                 id = currentSelectedVideo.id,
                 displayName = currentSelectedVideo.originalName,
                 durationMs = currentSelectedVideo.durationMs,
-                thumbPath = currentSelectedVideo.thumbPath,
+                thumbPath = detailImagePath,
                 tags = detailTags.map { Tag(it.id, it.name) },
                 albums = detailAlbums.map { Album(it.id, it.name, it.parentId, it.sortOrder) },
                 globalNoteText = detailGlobalNote?.content
