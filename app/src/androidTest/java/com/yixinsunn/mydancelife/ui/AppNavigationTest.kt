@@ -17,7 +17,12 @@ class AppNavigationTest {
 
     @Test
     fun showsVideoLibraryTabByDefault() {
-        composeRule.setContent { MyDanceLifeApp(videoLibraryContent = { FakeVideoLibrary() }) }
+        composeRule.setContent {
+            MyDanceLifeApp(
+                videoLibraryContent = { FakeVideoLibrary() },
+                freeNotesContent = { Text("还没有笔记") }
+            )
+        }
 
         composeRule.onNodeWithText("搜索视频、标签或笔记").assertIsDisplayed()
         composeRule.onNodeWithText("还没有视频").assertIsDisplayed()
@@ -25,7 +30,12 @@ class AppNavigationTest {
 
     @Test
     fun switchesToNotesTab() {
-        composeRule.setContent { MyDanceLifeApp(videoLibraryContent = { FakeVideoLibrary() }) }
+        composeRule.setContent {
+            MyDanceLifeApp(
+                videoLibraryContent = { FakeVideoLibrary() },
+                freeNotesContent = { Text("还没有笔记") }
+            )
+        }
 
         composeRule.onNodeWithText("笔记").performClick()
 
@@ -35,7 +45,12 @@ class AppNavigationTest {
     @Test
     fun selectedTabSurvivesStateRestoration() {
         val restorationTester = StateRestorationTester(composeRule)
-        restorationTester.setContent { MyDanceLifeApp(videoLibraryContent = { FakeVideoLibrary() }) }
+        restorationTester.setContent {
+            MyDanceLifeApp(
+                videoLibraryContent = { FakeVideoLibrary() },
+                freeNotesContent = { Text("还没有笔记") }
+            )
+        }
 
         composeRule.onNodeWithText("笔记").performClick()
         restorationTester.emulateSavedInstanceStateRestore()

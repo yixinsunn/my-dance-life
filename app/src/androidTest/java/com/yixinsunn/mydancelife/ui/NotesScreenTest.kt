@@ -16,7 +16,12 @@ class NotesScreenTest {
 
     @Test
     fun notesSubTabIsDefault() {
-        composeRule.setContent { MyDanceLifeApp(videoLibraryContent = { Text("视频库占位") }) }
+        composeRule.setContent {
+            MyDanceLifeApp(
+                videoLibraryContent = { Text("视频库占位") },
+                freeNotesContent = { Text("还没有笔记") }
+            )
+        }
 
         composeRule.onNodeWithText("笔记").performClick()
 
@@ -25,7 +30,12 @@ class NotesScreenTest {
 
     @Test
     fun switchesToPracticePlanSubTab() {
-        composeRule.setContent { MyDanceLifeApp(videoLibraryContent = { Text("视频库占位") }) }
+        composeRule.setContent {
+            MyDanceLifeApp(
+                videoLibraryContent = { Text("视频库占位") },
+                freeNotesContent = { Text("还没有笔记") }
+            )
+        }
         composeRule.onNodeWithText("笔记").performClick()
 
         composeRule.onNodeWithText("练习计划").performClick()
@@ -37,7 +47,10 @@ class NotesScreenTest {
     fun selectedSubTabSurvivesStateRestoration() {
         val restorationTester = StateRestorationTester(composeRule)
         restorationTester.setContent {
-            MyDanceLifeApp(videoLibraryContent = { Text("视频库占位") })
+            MyDanceLifeApp(
+                videoLibraryContent = { Text("视频库占位") },
+                freeNotesContent = { Text("还没有笔记") }
+            )
         }
         composeRule.onNodeWithText("笔记").performClick()
         composeRule.onNodeWithText("练习计划").performClick()

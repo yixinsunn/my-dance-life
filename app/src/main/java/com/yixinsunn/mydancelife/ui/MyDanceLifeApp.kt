@@ -18,11 +18,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.yixinsunn.mydancelife.ui.video.VideoLibraryRoute
+import com.yixinsunn.mydancelife.ui.notes.FreeNotesRoute
 import androidx.compose.ui.unit.dp
 
 @Composable
 fun MyDanceLifeApp(
-    videoLibraryContent: @Composable () -> Unit = { VideoLibraryRoute() }
+    videoLibraryContent: @Composable () -> Unit = { VideoLibraryRoute() },
+    freeNotesContent: @Composable () -> Unit = { FreeNotesRoute() }
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
@@ -51,14 +53,14 @@ fun MyDanceLifeApp(
         ) {
             when (selectedTab) {
                 0 -> videoLibraryContent()
-                else -> NotesScreen()
+                else -> NotesScreen(freeNotesContent = freeNotesContent)
             }
         }
     }
 }
 
 @Composable
-private fun NotesScreen() {
+private fun NotesScreen(freeNotesContent: @Composable () -> Unit) {
     var selectedSubTab by rememberSaveable { mutableIntStateOf(0) }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -78,7 +80,11 @@ private fun NotesScreen() {
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            Text(if (selectedSubTab == 0) "还没有笔记" else "练习计划为空")
+            if (selectedSubTab == 0) {
+                freeNotesContent()
+            } else {
+                Text("练习计划为空")
+            }
         }
     }
 }
