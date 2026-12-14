@@ -51,7 +51,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flowOf
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -206,11 +206,11 @@ fun VideoLibraryRoute() {
         val detailGlobalNote by remember(currentSelectedVideo.id) {
             app.database.globalNoteDao().observeForVideo(currentSelectedVideo.id)
         }.collectAsState(initial = null)
-        val detailImagePath by produceState(
-            initialValue = currentSelectedVideo.thumbPath,
-            key1 = currentSelectedVideo.id
-        ) {
-            value = withContext(Dispatchers.IO) {
+        var detailImagePath by remember(currentSelectedVideo.id) {
+            mutableStateOf(currentSelectedVideo.thumbPath)
+        }
+        LaunchedEffect(currentSelectedVideo.id) {
+            detailImagePath = withContext(Dispatchers.IO) {
                 detailFrameLoader.loadOrGenerate(
                     videoFile = File(
                         File(app.filesDir, "videos"),
