@@ -3,7 +3,20 @@ package com.yixinsunn.mydancelife.data
 import androidx.room.Database
 import androidx.room.RoomDatabase
 
-@Database(entities = [VideoEntity::class], version = 1, exportSchema = true)
+@Database(
+    entities = [
+        VideoEntity::class,
+        TagEntity::class,
+        VideoTagEntity::class,
+        AlbumEntity::class,
+        VideoAlbumEntity::class,
+        TimelineNoteEntity::class,
+        GlobalNoteEntity::class,
+        FreeNoteEntity::class
+    ],
+    version = 2,
+    exportSchema = true
+)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun videoDao(): VideoDao
 }

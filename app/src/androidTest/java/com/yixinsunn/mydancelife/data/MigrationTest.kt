@@ -20,4 +20,29 @@ class MigrationTest {
     fun createsV1DatabaseFromExportedSchema() {
         helper.createDatabase("migration-test-v1", 1).close()
     }
+
+    @Test
+    fun migratesV1ToV2AndPreservesVideos() {
+        helper.createDatabase("migration-test-v1-v2", 1).use { database ->
+            database.execSQL(
+                "INSERT INTO videos " +
+                    "(storedName, originalName, durationMs, sizeBytes, mimeType, codec, " +
+                    "frameRate, frameRateMode, takenAt, importedAt, thumbPath) " +
+                    "VALUES ('stored.mp4', 'battle.mp4', 39000, 1024, 'video/mp4', " +
+                    "'video/avc', 30.0, 'CFR', 1000, 2000, NULL)"
+            )
+        }
+
+        val migrated = helper.runMigrationsAndValidate(
+            "migration-test-v1-v2",
+            2,
+            true,
+            MIGRATION_1_2
+        )
+        migrated.query("SELECT originalName FROM videos").use { cursor ->
+            cursor.moveToFirst()
+            org.junit.Assert.assertEquals("battle.mp4", cursor.getString(0))
+        }
+        migrated.close()
+    }
 }

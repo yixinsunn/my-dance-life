@@ -10,5 +10,6 @@ object DatabaseFactory {
     fun create(context: Context, name: String = DEFAULT_NAME): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, name)
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+            .addMigrations(MIGRATION_1_2)
             .build()
 }
