@@ -70,4 +70,28 @@ class OrphanScannerTest {
         assertTrue(report.quarantinedThumbnails.isEmpty())
         assertEquals(0, report.deletedTemporaryFiles)
     }
+
+    @Test
+    fun quarantinesOrphanedDetailFrames() {
+        val videos = tempFolder.newFolder("detail-scan-videos")
+        val thumbnails = tempFolder.newFolder("detail-scan-thumbnails")
+        val detailFrames = tempFolder.newFolder("detail-scan-frames")
+        val quarantine = File(tempFolder.root, "detail-scan-quarantine")
+        File(videos, "known.mp4").writeText("known")
+        File(detailFrames, "known.mp4.jpg").writeText("known-frame")
+        File(detailFrames, "orphan.mp4.jpg").writeText("orphan-frame")
+
+        val report = OrphanScanner.scan(
+            videosDirectory = videos,
+            thumbnailsDirectory = thumbnails,
+            knownVideoNames = setOf("known.mp4"),
+            quarantineDirectory = quarantine,
+            detailFramesDirectory = detailFrames
+        )
+
+        assertTrue(File(detailFrames, "known.mp4.jpg").exists())
+        assertFalse(File(detailFrames, "orphan.mp4.jpg").exists())
+        assertTrue(File(quarantine, "detailFrames/orphan.mp4.jpg").exists())
+        assertEquals(listOf("orphan.mp4.jpg"), report.quarantinedDetailFrames)
+    }
 }

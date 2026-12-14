@@ -22,10 +22,12 @@ import com.yixinsunn.mydancelife.domain.BatchImportCoordinator
 import com.yixinsunn.mydancelife.domain.BatchUiState
 import com.yixinsunn.mydancelife.domain.Album
 import com.yixinsunn.mydancelife.domain.DeleteVideoUseCase
+import com.yixinsunn.mydancelife.domain.DeleteVideoResult
 import com.yixinsunn.mydancelife.domain.ImportSource
 import com.yixinsunn.mydancelife.domain.ImportUseCase
 import com.yixinsunn.mydancelife.domain.ImportFailureReason
 import com.yixinsunn.mydancelife.domain.ImportResult
+import com.yixinsunn.mydancelife.domain.LatestCoroutineLauncher
 import com.yixinsunn.mydancelife.domain.QuarantineManager
 import com.yixinsunn.mydancelife.domain.RestoreGate
 import com.yixinsunn.mydancelife.domain.SpacePolicy
@@ -160,6 +162,7 @@ private fun VideoLibraryContent(app: App) {
     }
     val videos by videosFlow.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
+    val searchLauncher = remember { LatestCoroutineLauncher() }
     val resolver = remember { ContentUriResolver(context) }
     val importUseCase = remember {
         ImportUseCase(
@@ -174,7 +177,13 @@ private fun VideoLibraryContent(app: App) {
             findVideo = { videoId -> app.database.videoDao().getById(videoId) },
             deleteRow = { videoId -> app.database.videoDao().deleteById(videoId) },
             videoFile = { video -> File(File(app.filesDir, "videos"), video.storedName) },
-            quarantineDirectory = File(app.filesDir, "quarantine")
+            quarantineDirectory = File(app.filesDir, "quarantine"),
+            relatedFiles = { video ->
+                listOf(
+                    File(File(app.filesDir, "thumbnails"), "${video.storedName}.jpg"),
+                    File(File(app.filesDir, "detailFrames"), "${video.storedName}.jpg")
+                )
+            }
         )
     }
     val timelineNoteRepository = remember {
@@ -211,6 +220,7 @@ private fun VideoLibraryContent(app: App) {
     var pendingDecision by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
     var importJob by remember { mutableStateOf<Job?>(null) }
     var restoreMessage by remember { mutableStateOf<String?>(null) }
+    var deleteMessage by remember { mutableStateOf<String?>(null) }
 
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -323,7 +333,7 @@ private fun VideoLibraryContent(app: App) {
             },
             onDelete = {
                 scope.launch {
-                    deleteUseCase.delete(currentPlayingVideo.id)
+                    deleteMessage = deleteFeedback(deleteUseCase.delete(currentPlayingVideo.id))
                     app.requestMetadataExport()
                     playingVideo = null
                     selectedVideoId = null
@@ -416,10 +426,11 @@ private fun VideoLibraryContent(app: App) {
             query = searchQuery,
             onQueryChange = { updated ->
                 searchQuery = updated
+                searchLauncher.cancel()
                 if (updated.isBlank()) {
                     searchResult = null
                 } else {
-                    scope.launch {
+                    searchLauncher.launch(scope) {
                         searchResult = videoSearchUseCase.search(updated)
                     }
                 }
@@ -427,15 +438,20 @@ private fun VideoLibraryContent(app: App) {
             result = searchResult,
             videoNames = allVideos.associate { it.id to it.originalName },
             onVideoClick = { videoId ->
+                searchLauncher.cancel()
                 selectedVideoId = videoId
                 showSearch = false
             },
             onTimelineHitClick = { videoId, positionMs ->
+                searchLauncher.cancel()
                 pendingSeekMs = positionMs
                 playingVideo = allVideos.find { it.id == videoId }
                 showSearch = false
             },
-            onBack = { showSearch = false }
+            onBack = {
+                searchLauncher.cancel()
+                showSearch = false
+            }
         )
     } else if (showTagManagement) {
         TagManagementRoute(onBack = { showTagManagement = false })
@@ -533,6 +549,7 @@ private fun VideoLibraryContent(app: App) {
                 }
             },
             onSearch = {
+                searchLauncher.cancel()
                 searchQuery = ""
                 searchResult = null
                 showSearch = true
@@ -546,7 +563,8 @@ private fun VideoLibraryContent(app: App) {
                 null -> "视频库"
                 ALL_VIDEOS_ALBUM_ID -> "全部视频"
                 else -> albums.find { it.id == selectedAlbumId }?.name ?: "相簿"
-            }
+            },
+            deleteMessage = deleteMessage
         )
     }
 
@@ -563,7 +581,7 @@ private fun VideoLibraryContent(app: App) {
             videoName = video.originalName,
             onConfirm = {
                 scope.launch {
-                    deleteUseCase.delete(video.id)
+                    deleteMessage = deleteFeedback(deleteUseCase.delete(video.id))
                     app.requestMetadataExport()
                     pendingDelete = null
                 }
@@ -574,3 +592,10 @@ private fun VideoLibraryContent(app: App) {
 }
 
 private const val ALL_VIDEOS_ALBUM_ID = -1L
+
+private fun deleteFeedback(result: DeleteVideoResult): String? = when (result) {
+    DeleteVideoResult.Deleted,
+    DeleteVideoResult.NotFound -> null
+    is DeleteVideoResult.Quarantined -> "视频文件无法删除，已移入隔离区"
+    is DeleteVideoResult.Failure -> result.reason
+}

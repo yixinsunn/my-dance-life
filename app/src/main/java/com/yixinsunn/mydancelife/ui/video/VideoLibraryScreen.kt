@@ -56,7 +56,8 @@ fun VideoLibraryScreen(
     onRenameAlbum: (Long, String) -> Unit = { _, _ -> },
     onDeleteAlbum: (Long, Boolean) -> Unit = { _, _ -> },
     onSearch: () -> Unit = {},
-    albumOverview: Boolean = false
+    albumOverview: Boolean = false,
+    deleteMessage: String? = null
 ) {
     var showCreateAlbum by remember { mutableStateOf(false) }
     var showAlbumManager by remember { mutableStateOf(false) }
@@ -147,6 +148,13 @@ fun VideoLibraryScreen(
             Button(onClick = onImport) {
                 Text("导入")
             }
+        }
+        if (deleteMessage != null) {
+            Text(
+                text = deleteMessage,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
         }
         if (albumOverview) {
             LazyColumn(

@@ -7,6 +7,7 @@ import kotlinx.coroutines.launch
 
 class AutoSaveController(
     private val debounceMs: Long = DEFAULT_DEBOUNCE_MS,
+    private val waitForDebounce: suspend (Long) -> Unit = { delay(it) },
     private val save: suspend (RichTextModel) -> Unit
 ) {
 
@@ -19,7 +20,7 @@ class AutoSaveController(
     fun schedule(model: RichTextModel, scope: CoroutineScope) {
         job?.cancel()
         job = scope.launch {
-            delay(debounceMs)
+            waitForDebounce(debounceMs)
             save(model)
         }
     }

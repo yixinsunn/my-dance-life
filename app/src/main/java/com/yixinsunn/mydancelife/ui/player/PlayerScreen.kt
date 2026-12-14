@@ -75,6 +75,7 @@ import com.yixinsunn.mydancelife.domain.FramePositionCache
 import com.yixinsunn.mydancelife.domain.FrameStepPolicy
 import com.yixinsunn.mydancelife.domain.InputLimits
 import com.yixinsunn.mydancelife.domain.PlaybackSpeeds
+import com.yixinsunn.mydancelife.domain.PlaybackLoopResetPolicy
 import com.yixinsunn.mydancelife.domain.PlayerPollingPolicy
 import com.yixinsunn.mydancelife.domain.SeekThrottle
 import com.yixinsunn.mydancelife.data.FramePreviewCache
@@ -135,6 +136,7 @@ fun PlayerScreen(
     var snapAToKeyframe by remember { mutableStateOf(false) }
     var aPositionMs by remember { mutableStateOf<Long?>(null) }
     var bPositionMs by remember { mutableStateOf<Long?>(null) }
+    var lastObservedPositionMs by remember { mutableLongStateOf(0L) }
     val abLoop = AbLoop(aPositionMs, bPositionMs)
     val abLoopState = rememberUpdatedState(abLoop)
     val draggingState = rememberUpdatedState(isDragging)
@@ -171,15 +173,26 @@ fun PlayerScreen(
     LaunchedEffect(player) {
         while (true) {
             durationMs = player.duration.coerceAtLeast(0L)
-            if (!draggingState.value) {
-                positionMs = player.currentPosition.coerceAtLeast(0L)
+            val currentPosition = player.currentPosition.coerceAtLeast(0L)
+            val replayTarget = abLoopState.value.replayTarget(currentPosition)
+            if (PlaybackLoopResetPolicy.shouldResetBubbles(
+                    previousPositionMs = lastObservedPositionMs,
+                    currentPositionMs = currentPosition,
+                    abLoopReplayed = replayTarget != null
+                )
+            ) {
+                shownNoteIds.clear()
             }
-            abLoopState.value.replayTarget(player.currentPosition)?.let { target ->
+            lastObservedPositionMs = currentPosition
+            if (!draggingState.value) {
+                positionMs = currentPosition
+            }
+            replayTarget?.let { target ->
                 player.seekTo(target)
                 positionMs = target
             }
             val triggered = BubbleTriggerPolicy.notesInWindow(
-                positionMs = player.currentPosition,
+                positionMs = currentPosition,
                 notes = timelineNotes,
                 alreadyShown = shownNoteIds
             )

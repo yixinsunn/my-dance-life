@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.yixinsunn.mydancelife.App
 import com.yixinsunn.mydancelife.domain.FreeNoteUseCase
 import com.yixinsunn.mydancelife.domain.FreeNote
+import com.yixinsunn.mydancelife.domain.LatestCoroutineLauncher
 import com.yixinsunn.mydancelife.domain.NoteSearchUseCase
 import com.yixinsunn.mydancelife.domain.NoteSearchResults
 import com.yixinsunn.mydancelife.domain.Plan
@@ -27,6 +28,7 @@ fun FreeNotesRoute() {
     val notesFlow = remember { useCase.observeAll() }
     val notes by notesFlow.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
+    val searchLauncher = remember { LatestCoroutineLauncher() }
     val searchUseCase = remember {
         NoteSearchUseCase(app.database.freeNoteDao(), app.database.planDao())
     }
@@ -41,18 +43,25 @@ fun FreeNotesRoute() {
             query = query,
             onQueryChange = { updated ->
                 query = updated
+                searchLauncher.cancel()
                 if (updated.isBlank()) {
                     results = null
                 } else {
-                    scope.launch { results = searchUseCase.searchAll(updated) }
+                    searchLauncher.launch(scope) {
+                        results = searchUseCase.searchAll(updated)
+                    }
                 }
             },
             results = results?.notes,
             onNoteClick = { noteId ->
+                searchLauncher.cancel()
                 pendingEdit = notes.find { it.id == noteId }
                 searching = false
             },
-            onBack = { searching = false },
+            onBack = {
+                searchLauncher.cancel()
+                searching = false
+            },
             planResults = results?.plans.orEmpty(),
             onPlanClick = { id -> planDetail = results?.plans?.find { it.id == id } }
         )
@@ -63,6 +72,7 @@ fun FreeNotesRoute() {
             onUpdate = { id, model -> scope.launch { useCase.update(id, model) } },
             onDelete = { id -> scope.launch { useCase.delete(id) } },
             onSearch = {
+                searchLauncher.cancel()
                 query = ""
                 results = null
                 searching = true

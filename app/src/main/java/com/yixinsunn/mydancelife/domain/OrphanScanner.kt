@@ -6,7 +6,8 @@ data class OrphanScanReport(
     val quarantinedVideos: List<String>,
     val quarantinedThumbnails: List<String>,
     val deletedTemporaryFiles: Int,
-    val failedMoves: List<String>
+    val failedMoves: List<String>,
+    val quarantinedDetailFrames: List<String> = emptyList()
 )
 
 object OrphanScanner {
@@ -15,10 +16,12 @@ object OrphanScanner {
         videosDirectory: File,
         thumbnailsDirectory: File,
         knownVideoNames: Set<String>,
-        quarantineDirectory: File
+        quarantineDirectory: File,
+        detailFramesDirectory: File? = null
     ): OrphanScanReport {
         val quarantinedVideos = mutableListOf<String>()
         val quarantinedThumbnails = mutableListOf<String>()
+        val quarantinedDetailFrames = mutableListOf<String>()
         val failedMoves = mutableListOf<String>()
         var deletedTemporaryFiles = 0
 
@@ -50,11 +53,23 @@ object OrphanScanner {
             }
         }
 
+        detailFramesDirectory?.listFiles()?.forEach { file ->
+            if (!file.isFile) return@forEach
+            if (file.name !in knownThumbnailNames) {
+                if (moveTo(file, File(quarantineDirectory, "detailFrames"))) {
+                    quarantinedDetailFrames += file.name
+                } else {
+                    failedMoves += file.name
+                }
+            }
+        }
+
         return OrphanScanReport(
             quarantinedVideos = quarantinedVideos,
             quarantinedThumbnails = quarantinedThumbnails,
             deletedTemporaryFiles = deletedTemporaryFiles,
-            failedMoves = failedMoves
+            failedMoves = failedMoves,
+            quarantinedDetailFrames = quarantinedDetailFrames
         )
     }
 

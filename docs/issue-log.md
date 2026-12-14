@@ -129,3 +129,24 @@
 - `MetadataRestorer` 在最新备份格式合法但最终 DB 写入因 I/O 失败时已回退旧备份；仍存在“先删除损坏库再写入”的极端窗口，后续可评估临时库预恢复再切换。
 - 既有 Lint warnings/中文文案资源化/无障碍/暗色/死代码/删除类操作仍按你的删除约束等待确认。
 - 仍未补 Activity 级完整主链路 E2E、500MB/4K 真机端到端验收和 16 条手工正反例本轮复验；`AutoSaveControllerTest` 曾在并发 Gradle 运行中出现一次时序抖动，单独复跑及全量复跑均通过，继续记为测试稳定性观察项。
+
+## QA 第七轮收尾修复（2026-12-15）
+
+| 项 | 修复 | 验证证据 |
+|---|---|---|
+| 搜索请求乱序覆盖 | 新增 `LatestCoroutineLauncher`，视频库/笔记搜索每次输入取消旧请求；离开搜索结果时也取消请求 | `LatestCoroutineLauncherTest` 两项通过；搜索页面回归通过 |
+| 删除结果 UI 反馈与关联文件清理 | `DeleteVideoUseCase` 支持缩略图/detailFrames 关联文件清理与隔离；`VideoLibraryRoute` 展示 `Quarantined`/`Failure` 反馈；`OrphanScanner` 增加 detailFrames 孤儿扫描；`App` 传入 detailFrames 目录 | `DeleteVideoUseCaseTest` 两项新增用例、`OrphanScannerTest#quarantinesOrphanedDetailFrames`、`VideoLibraryScreenTest#showsDeleteFailureMessage` 通过 |
+| 循环播放时间轴气泡 | 新增 `PlaybackLoopResetPolicy`，整片回绕和 A-B 回跳时清空已显示笔记集合，使时间轴气泡可再次出现 | `PlaybackLoopResetPolicyTest` 3 项通过；`PlayerScreenTest` 全量真机回归通过 |
+| 自动保存测试不稳定 | `AutoSaveController` 注入可等待 debounce 钩子；测试改用 `CompletableDeferred` 精确控制取消/重排，不降低断言 | `AutoSaveControllerTest` 4/4 通过；本轮两次 fresh JVM 全量均通过 |
+
+**本轮最终验证**：JVM `142/142`、真机 instrumentation `178/178`、debug/release 编译通过、Lint 0 errors（debug 2 warnings / release 3 warnings）；最新 release APK 已重新安装并冷启动成功。
+
+**仍未处理的残余项**：
+
+- `global_notes.videoId` 唯一索引、`albums.parentId` 自引用约束等 Room schema 约束；需要独立评估 v3→v4 迁移，不能直接改已有 schema。
+- 损坏库恢复仍存在“预检可解码备份后、最终 DB 写入因 I/O 失败”的极端窗口；建议后续用临时库预恢复成功后切换。
+- VFR/高帧率逐帧精度、A 点关键帧吸附的实际帧位置仍缺少真实规格证据。
+- 去重弹窗等待期间取消导入的 pending 状态清理仍需补强。
+- `MetadataExporter` 写 `.tmp` 中途异常时的临时文件清理未单独测试。
+- Lint warnings、中文文案资源化、无障碍/暗色模式、死代码/删除类操作仍需处理；文件删除/移动按约束等待用户明确同意。
+- Activity 级完整主链路 E2E、500MB/4K/HEVC/MOV 真机端到端验收和 16 条手工正反例仍未在本轮完整复验。

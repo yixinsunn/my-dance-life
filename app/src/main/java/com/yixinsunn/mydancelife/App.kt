@@ -45,7 +45,8 @@ class App : Application() {
                         videosDirectory = File(filesDir, "videos"),
                         thumbnailsDirectory = File(filesDir, "thumbnails"),
                         knownVideoNames = knownVideos,
-                        quarantineDirectory = File(filesDir, "quarantine")
+                        quarantineDirectory = File(filesDir, "quarantine"),
+                        detailFramesDirectory = File(filesDir, "detailFrames")
                     )
                 },
                 exportIfNeeded = {

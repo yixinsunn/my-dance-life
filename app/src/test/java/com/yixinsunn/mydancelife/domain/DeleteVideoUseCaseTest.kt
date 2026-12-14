@@ -82,18 +82,62 @@ class DeleteVideoUseCaseTest {
         assertEquals(DeleteVideoResult.Deleted, useCase.delete(1L))
     }
 
+    @Test
+    fun deletesRelatedThumbnailAndDetailFrame() = runBlocking {
+        val file = tempFolder.newFile("video-related.mp4")
+        val thumbnail = tempFolder.newFile("video-related.mp4.jpg")
+        val detailFrame = tempFolder.newFile("detail-related.jpg")
+        val useCase = createUseCase(
+            video = sampleVideo(),
+            videoFile = file,
+            relatedFiles = listOf(thumbnail, detailFrame)
+        )
+
+        val result = useCase.delete(1L)
+
+        assertEquals(DeleteVideoResult.Deleted, result)
+        assertFalse(thumbnail.exists())
+        assertFalse(detailFrame.exists())
+    }
+
+    @Test
+    fun relatedFileFailureMovesItToQuarantineUnderTypeDirectory() = runBlocking {
+        val file = tempFolder.newFile("video-quarantine.mp4")
+        val thumbnail = File(tempFolder.newFolder("thumbnails"), "video-quarantine.mp4.jpg").apply {
+            writeText("thumb")
+        }
+        val useCase = createUseCase(
+            video = sampleVideo(),
+            videoFile = file,
+            relatedFiles = listOf(thumbnail),
+            deleteFile = { target ->
+                if (target == thumbnail) false else target.delete()
+            }
+        )
+
+        val result = useCase.delete(1L)
+
+        assertTrue(result is DeleteVideoResult.Quarantined)
+        assertFalse(thumbnail.exists())
+        assertTrue(
+            File(tempFolder.root, "quarantine/related/thumbnails/${thumbnail.name}").exists()
+        )
+    }
+
     private fun createUseCase(
         video: VideoEntity?,
         videoFile: File,
         quarantineDirectory: File = File(tempFolder.root, "quarantine"),
         deleteRow: suspend (Long) -> Unit = {},
-        deleteFile: (File) -> Boolean = { it.delete() }
+        deleteFile: (File) -> Boolean = { it.delete() },
+        relatedFiles: List<File> = emptyList()
     ) = DeleteVideoUseCase(
         findVideo = { video },
         deleteRow = deleteRow,
         videoFile = { videoFile },
         quarantineDirectory = quarantineDirectory,
-        deleteFile = deleteFile
+        deleteFile = deleteFile,
+        relatedFiles = { relatedFiles }
     )
 
     private fun sampleVideo() = VideoEntity(

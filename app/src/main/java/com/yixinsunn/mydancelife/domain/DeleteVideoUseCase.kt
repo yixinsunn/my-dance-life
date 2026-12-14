@@ -15,7 +15,8 @@ class DeleteVideoUseCase(
     private val deleteRow: suspend (Long) -> Unit,
     private val videoFile: (VideoEntity) -> File,
     private val quarantineDirectory: File,
-    private val deleteFile: (File) -> Boolean = File::delete
+    private val deleteFile: (File) -> Boolean = File::delete,
+    private val relatedFiles: (VideoEntity) -> List<File> = { emptyList() }
 ) {
 
     suspend fun delete(videoId: Long): DeleteVideoResult {
@@ -27,20 +28,45 @@ class DeleteVideoUseCase(
             return DeleteVideoResult.Failure("删除记录失败：${throwable.message}")
         }
 
-        val file = videoFile(video)
-        if (!file.exists()) return DeleteVideoResult.Deleted
-        if (deleteFile(file)) return DeleteVideoResult.Deleted
-
-        return try {
-            quarantineDirectory.mkdirs()
-            val quarantineTarget = File(quarantineDirectory, file.name)
-            if (file.renameTo(quarantineTarget)) {
-                DeleteVideoResult.Quarantined(quarantineTarget.absolutePath)
+        val failures = mutableListOf<String>()
+        var quarantinedPath: String? = null
+        val mainFile = videoFile(video)
+        if (mainFile.exists() && !deleteFile(mainFile)) {
+            val target = File(quarantineDirectory, mainFile.name)
+            if (moveToQuarantine(mainFile, target)) {
+                quarantinedPath = target.absolutePath
             } else {
-                DeleteVideoResult.Failure("文件删除失败且无法移入隔离区")
+                failures += mainFile.name
             }
-        } catch (throwable: Throwable) {
-            DeleteVideoResult.Failure("隔离失败：${throwable.message}")
         }
+
+        relatedFiles(video).filter { it.exists() }.forEach { file ->
+            if (deleteFile(file)) return@forEach
+            val typeDirectory = file.parentFile?.name ?: "files"
+            val target = File(
+                File(quarantineDirectory, "related/$typeDirectory"),
+                file.name
+            )
+            if (moveToQuarantine(file, target)) {
+                if (quarantinedPath == null) quarantinedPath = target.absolutePath
+            } else {
+                failures += file.name
+            }
+        }
+
+        return when {
+            failures.isNotEmpty() -> DeleteVideoResult.Failure(
+                "删除失败且无法移入隔离区：${failures.joinToString()}"
+            )
+            quarantinedPath != null -> DeleteVideoResult.Quarantined(quarantinedPath)
+            else -> DeleteVideoResult.Deleted
+        }
+    }
+
+    private fun moveToQuarantine(file: File, target: File): Boolean = try {
+        target.parentFile?.mkdirs()
+        file.renameTo(target)
+    } catch (_: Throwable) {
+        false
     }
 }

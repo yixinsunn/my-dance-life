@@ -194,4 +194,18 @@ class VideoLibraryScreenTest {
         composeRule.onNodeWithText("保存").assertIsNotEnabled()
         assertNull(createdName)
     }
+
+    @Test
+    fun showsDeleteFailureMessage() {
+        composeRule.setContent {
+            VideoLibraryScreen(
+                items = emptyList(),
+                onImport = {},
+                onVideoClick = {},
+                deleteMessage = "删除记录失败：db down"
+            )
+        }
+
+        composeRule.onNodeWithText("删除记录失败：db down").assertIsDisplayed()
+    }
 }
