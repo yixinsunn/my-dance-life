@@ -4,25 +4,32 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.net.Uri
+import android.os.SystemClock
 import android.view.SurfaceView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
@@ -31,7 +38,11 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
+import com.yixinsunn.mydancelife.domain.DurationFormatter
+import com.yixinsunn.mydancelife.domain.SeekThrottle
 import java.io.File
+import kotlinx.coroutines.delay
 
 @Composable
 fun PlayerScreen(
@@ -47,6 +58,11 @@ fun PlayerScreen(
         }
     }
     var isPlaying by remember { mutableStateOf(false) }
+    var durationMs by remember { mutableLongStateOf(0L) }
+    var positionMs by remember { mutableLongStateOf(0L) }
+    var isDragging by remember { mutableStateOf(false) }
+    val draggingState = rememberUpdatedState(isDragging)
+    val seekThrottle = remember { SeekThrottle(intervalMs = 100L) }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -58,6 +74,16 @@ fun PlayerScreen(
         onDispose {
             player.removeListener(listener)
             player.release()
+        }
+    }
+
+    LaunchedEffect(player) {
+        while (true) {
+            durationMs = player.duration.coerceAtLeast(0L)
+            if (!draggingState.value) {
+                positionMs = player.currentPosition.coerceAtLeast(0L)
+            }
+            delay(200L)
         }
     }
 
@@ -92,20 +118,50 @@ fun PlayerScreen(
             },
             modifier = Modifier.fillMaxSize()
         )
-        Row(
+        Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(16.dp)
         ) {
-            Button(
-                onClick = {
-                    if (player.isPlaying) player.pause() else player.play()
+            Text(
+                text = "${DurationFormatter.format(positionMs)} / " +
+                    DurationFormatter.format(durationMs),
+                color = Color.White,
+                modifier = Modifier.testTag("player-time")
+            )
+            Slider(
+                value = if (durationMs > 0) {
+                    positionMs.toFloat() / durationMs.toFloat()
+                } else {
+                    0f
+                },
+                onValueChange = { fraction ->
+                    isDragging = true
+                    positionMs = (fraction * durationMs).toLong()
+                    if (seekThrottle.shouldSeek(SystemClock.elapsedRealtime())) {
+                        player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
+                        player.seekTo(positionMs)
+                    }
+                },
+                onValueChangeFinished = {
+                    player.setSeekParameters(SeekParameters.EXACT)
+                    player.seekTo(positionMs)
+                    isDragging = false
+                },
+                valueRange = 0f..1f,
+                modifier = Modifier.testTag("player-slider")
+            )
+            Row {
+                Button(
+                    onClick = {
+                        if (player.isPlaying) player.pause() else player.play()
+                    }
+                ) {
+                    Text(if (isPlaying) "暂停" else "播放")
                 }
-            ) {
-                Text(if (isPlaying) "暂停" else "播放")
-            }
-            TextButton(onClick = onBack) {
-                Text("返回")
+                TextButton(onClick = onBack) {
+                    Text("返回")
+                }
             }
         }
     }

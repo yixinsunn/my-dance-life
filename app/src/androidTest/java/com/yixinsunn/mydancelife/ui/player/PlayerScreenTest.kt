@@ -5,7 +5,11 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -42,6 +46,34 @@ class PlayerScreenTest {
         composeRule.onNodeWithText("返回").performClick()
 
         assertTrue(backClicked)
+    }
+
+    @Test
+    fun sliderSeeksAwayFromStartPosition() {
+        val videoFile = copySampleVideo()
+        composeRule.setContent {
+            PlayerScreen(videoPath = videoFile.absolutePath, onBack = {})
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("播放").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitUntil(5_000) {
+            val node = composeRule.onNodeWithTag("player-time").fetchSemanticsNode()
+            val text = node.config[SemanticsProperties.Text].joinToString { it.text }
+            !text.endsWith("/ 00:00")
+        }
+
+        composeRule.onNodeWithTag("player-slider").performSemanticsAction(
+            SemanticsActions.SetProgress
+        ) { setProgress ->
+            setProgress(0.5f)
+        }
+
+        composeRule.waitUntil(5_000) {
+            val node = composeRule.onNodeWithTag("player-time").fetchSemanticsNode()
+            val text = node.config[SemanticsProperties.Text].joinToString { it.text }
+            !text.startsWith("00:00")
+        }
     }
 
     private fun copySampleVideo(): File {
