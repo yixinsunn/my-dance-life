@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import com.yixinsunn.mydancelife.domain.Album
 import com.yixinsunn.mydancelife.domain.Tag
 import org.junit.Assert.assertTrue
@@ -107,5 +108,24 @@ class VideoDetailScreenTest {
         composeRule.onNodeWithText("编辑全局笔记").performClick()
 
         composeRule.onNodeWithTag("rich-text-input").assertExists()
+    }
+
+    @Test
+    fun tagDialogCreatesNewTag() {
+        var createdName = ""
+        composeRule.setContent {
+            VideoDetailScreen(
+                detail = detail,
+                onBack = {},
+                onPlay = {},
+                onCreateTag = { createdName = it }
+            )
+        }
+
+        composeRule.onNodeWithText("管理标签").performClick()
+        composeRule.onNodeWithTag("new-tag-input").performTextInput("hiphop")
+        composeRule.onNodeWithText("新建标签").performClick()
+
+        assertEquals("hiphop", createdName)
     }
 }

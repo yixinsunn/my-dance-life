@@ -1,6 +1,7 @@
 package com.yixinsunn.mydancelife.ui.detail
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,11 +12,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.yixinsunn.mydancelife.domain.Album
 import com.yixinsunn.mydancelife.domain.DurationFormatter
@@ -27,6 +30,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 data class VideoDetailUi(
     val id: Long,
@@ -50,16 +55,21 @@ fun VideoDetailScreen(
     onRemoveTag: (Long) -> Unit = {},
     onAddToAlbum: (Long) -> Unit = {},
     onRemoveFromAlbum: (Long) -> Unit = {},
-    onSaveGlobalNote: suspend (RichTextModel) -> Unit = {}
+    onSaveGlobalNote: suspend (RichTextModel) -> Unit = {},
+    onCreateTag: (String) -> Unit = {}
 ) {
     var showTagDialog by remember { mutableStateOf(false) }
     var showAlbumDialog by remember { mutableStateOf(false) }
     var showNoteDialog by remember { mutableStateOf(false) }
+    var newTagName by remember { mutableStateOf("") }
+    var latestNoteModel by remember(initialGlobalNote) { mutableStateOf(initialGlobalNote) }
+    val scope = rememberCoroutineScope()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -133,6 +143,21 @@ fun VideoDetailScreen(
                             Text(if (selected) "移除 ${tag.name}" else "添加 ${tag.name}")
                         }
                     }
+                    OutlinedTextField(
+                        value = newTagName,
+                        onValueChange = { newTagName = it },
+                        label = { Text("新标签名") },
+                        modifier = Modifier.testTag("new-tag-input")
+                    )
+                    TextButton(
+                        enabled = newTagName.isNotBlank(),
+                        onClick = {
+                            onCreateTag(newTagName.trim())
+                            newTagName = ""
+                        }
+                    ) {
+                        Text("新建标签")
+                    }
                 }
             },
             confirmButton = {
@@ -173,11 +198,22 @@ fun VideoDetailScreen(
             text = {
                 GlobalNoteEditor(
                     initialModel = initialGlobalNote,
-                    onSave = onSaveGlobalNote
+                    onSave = onSaveGlobalNote,
+                    onDraftChange = { latestNoteModel = it }
                 )
             },
             confirmButton = {
-                TextButton(onClick = { showNoteDialog = false }) { Text("关闭") }
+                TextButton(
+                    onClick = {
+                        scope.launch { onSaveGlobalNote(latestNoteModel) }
+                        showNoteDialog = false
+                    }
+                ) {
+                    Text("保存")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNoteDialog = false }) { Text("取消") }
             }
         )
     }

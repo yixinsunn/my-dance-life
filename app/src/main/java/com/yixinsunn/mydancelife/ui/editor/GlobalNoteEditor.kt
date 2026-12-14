@@ -9,7 +9,8 @@ import com.yixinsunn.mydancelife.domain.RichTextModel
 @Composable
 fun GlobalNoteEditor(
     initialModel: RichTextModel,
-    onSave: suspend (RichTextModel) -> Unit
+    onSave: suspend (RichTextModel) -> Unit,
+    onDraftChange: (RichTextModel) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val controller = remember {
@@ -19,6 +20,7 @@ fun GlobalNoteEditor(
     RichTextEditor(
         initialModel = initialModel,
         onModelChange = { updated ->
+            onDraftChange(updated)
             controller.schedule(updated, scope)
         }
     )

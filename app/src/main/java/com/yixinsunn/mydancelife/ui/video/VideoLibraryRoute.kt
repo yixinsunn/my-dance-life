@@ -33,6 +33,7 @@ import com.yixinsunn.mydancelife.domain.RichTextHtml
 import com.yixinsunn.mydancelife.domain.AlbumUseCase
 import com.yixinsunn.mydancelife.domain.GlobalNoteUseCase
 import com.yixinsunn.mydancelife.domain.TagUseCase
+import com.yixinsunn.mydancelife.domain.TagMutationResult
 import com.yixinsunn.mydancelife.domain.VideoSearchResult
 import com.yixinsunn.mydancelife.domain.VideoSearchUseCase
 import com.yixinsunn.mydancelife.data.VideoEntity
@@ -61,7 +62,7 @@ fun VideoLibraryRoute() {
     val allVideos by allVideosFlow.collectAsState(initial = emptyList())
     val albums by remember { app.database.albumDao().observeAll() }
         .collectAsState(initial = emptyList())
-    var selectedAlbumId by remember { mutableStateOf<Long?>(null) }
+    var selectedAlbumId by remember { mutableStateOf<Long?>(ALL_VIDEOS_ALBUM_ID) }
     val videosFlow = remember(selectedAlbumId) {
         when (val albumId = selectedAlbumId) {
             null -> flowOf(emptyList())
@@ -174,6 +175,7 @@ fun VideoLibraryRoute() {
             frameRateMode = currentPlayingVideo.frameRateMode,
             timelineNotes = timelineNotes,
             startPositionMs = pendingSeekMs,
+            autoPlay = true,
             onCreateNote = { positionMs, content ->
                 scope.launch {
                     timelineNoteUseCase.create(
@@ -250,6 +252,14 @@ fun VideoLibraryRoute() {
             },
             onSaveGlobalNote = { model ->
                 globalNoteUseCase.save(currentSelectedVideo.id, model)
+            },
+            onCreateTag = { name ->
+                scope.launch {
+                    val result = tagUseCase.create(name)
+                    if (result is TagMutationResult.Success) {
+                        tagUseCase.addTagToVideo(currentSelectedVideo.id, result.id)
+                    }
+                }
             }
         )
     } else if (showSearch) {
@@ -296,18 +306,6 @@ fun VideoLibraryRoute() {
             },
             onDone = { batchState = null }
         )
-    } else if (selectedAlbumId == null) {
-        AlbumBrowseScreen(
-            albums = albums.map { Album(it.id, it.name, it.parentId, it.sortOrder) },
-            onAllVideos = { selectedAlbumId = ALL_VIDEOS_ALBUM_ID },
-            onAlbumClick = { album -> selectedAlbumId = album.id },
-            onImport = { launcher.launch(arrayOf("video/*")) },
-            onSearch = {
-                searchQuery = ""
-                searchResult = null
-                showSearch = true
-            }
-        )
     } else {
         VideoLibraryScreen(
             items = videos.map { video ->
@@ -344,12 +342,20 @@ fun VideoLibraryRoute() {
                     app.requestMetadataExport()
                 }
             },
-            title = if (selectedAlbumId == ALL_VIDEOS_ALBUM_ID) {
-                "全部视频"
-            } else {
-                albums.firstOrNull { it.id == selectedAlbumId }?.name ?: "相簿"
+            title = "视频库",
+            albums = albums.map { Album(it.id, it.name, it.parentId, it.sortOrder) },
+            selectedAlbumId = selectedAlbumId,
+            onAlbumSelected = { albumId -> selectedAlbumId = albumId },
+            onCreateAlbum = { name ->
+                scope.launch {
+                    albumUseCase.create(name, parentId = null)
+                }
             },
-            onBack = { selectedAlbumId = null }
+            onSearch = {
+                searchQuery = ""
+                searchResult = null
+                showSearch = true
+            }
         )
     }
 

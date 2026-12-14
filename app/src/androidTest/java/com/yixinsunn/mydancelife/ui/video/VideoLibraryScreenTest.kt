@@ -3,10 +3,13 @@ package com.yixinsunn.mydancelife.ui.video
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import com.yixinsunn.mydancelife.domain.VideoListItem
+import com.yixinsunn.mydancelife.domain.Album
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -89,5 +92,25 @@ class VideoLibraryScreenTest {
         composeRule.onNodeWithText("battle.mp4").performTouchInput { longClick() }
 
         assertEquals(8L, longClickedId)
+    }
+
+    @Test
+    fun createAlbumDialogReportsAlbumName() {
+        var createdName = ""
+        composeRule.setContent {
+            VideoLibraryScreen(
+                items = emptyList(),
+                onImport = {},
+                onVideoClick = {},
+                albums = listOf(Album(1, "决赛", null, 0)),
+                onCreateAlbum = { createdName = it }
+            )
+        }
+
+        composeRule.onNodeWithText("新建相簿").performClick()
+        composeRule.onNodeWithTag("album-name-input").performTextInput("2026 上海")
+        composeRule.onNodeWithText("保存").performClick()
+
+        assertEquals("2026 上海", createdName)
     }
 }
