@@ -2,7 +2,7 @@ package com.yixinsunn.mydancelife.domain
 
 object ImportFormatPolicy {
 
-    private val supportedExtensions = setOf("mp4", "mov")
+    private val supportedExtensions = setOf("mp4", "mov", "m4v")
     private val supportedVideoMimes = setOf(
         "video/avc",
         "video/hevc",

@@ -17,8 +17,8 @@ class ImportFormatPolicyTest {
     }
 
     @Test
-    fun rejectsM4vBecauseClosedListOnlyCoversMp4AndMov() {
-        assertFalse(ImportFormatPolicy.isSupported("M4V", "video/mp4v-es"))
+    fun acceptsM4vExtensionAsMp4ContainerVariant() {
+        assertTrue(ImportFormatPolicy.isSupported("M4V", "video/mp4v-es"))
     }
 
     @Test

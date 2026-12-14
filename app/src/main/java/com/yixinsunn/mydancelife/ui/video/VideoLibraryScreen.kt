@@ -36,8 +36,6 @@ import androidx.compose.ui.unit.dp
 import com.yixinsunn.mydancelife.domain.DurationFormatter
 import com.yixinsunn.mydancelife.domain.VideoListItem
 import com.yixinsunn.mydancelife.domain.Album
-import com.yixinsunn.mydancelife.domain.RestoreAvailability
-import com.yixinsunn.mydancelife.ui.settings.RestoreAction
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -46,9 +44,7 @@ fun VideoLibraryScreen(
     onImport: () -> Unit,
     onVideoClick: (Long) -> Unit,
     onVideoLongClick: (Long) -> Unit = {},
-    onOpenQuarantine: () -> Unit = {},
-    restoreAvailability: RestoreAvailability = RestoreAvailability.Unavailable.Checking,
-    onRestoreMetadata: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     title: String = "视频库",
     onBack: (() -> Unit)? = null,
     albums: List<Album> = emptyList(),
@@ -112,13 +108,9 @@ fun VideoLibraryScreen(
             Text(text = title, style = MaterialTheme.typography.titleLarge)
             Spacer(modifier = Modifier.width(12.dp))
             Spacer(modifier = Modifier.weight(1f))
-            TextButton(onClick = onOpenQuarantine) {
-                Text("隔离区")
+            TextButton(onClick = onOpenSettings) {
+                Text("设置")
             }
-            RestoreAction(
-                availability = restoreAvailability,
-                onRestore = onRestoreMetadata
-            )
             Button(onClick = onImport) {
                 Text("导入")
             }

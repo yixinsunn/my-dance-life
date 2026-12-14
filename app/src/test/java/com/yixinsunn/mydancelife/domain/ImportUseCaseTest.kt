@@ -7,6 +7,7 @@ import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -129,6 +130,23 @@ class ImportUseCaseTest {
 
         assertTrue(result is ImportResult.Success)
         assertEquals(null, store.updatedThumbPath)
+    }
+
+    @Test
+    fun runsBlockingImportPipelineOffCallerThread() = runBlocking {
+        val source = tempFolder.newFile("io-thread.mp4").apply { writeBytes(ByteArray(1024)) }
+        val callerThread = Thread.currentThread().name
+        var probeThread = ""
+        val useCase = createUseCase(
+            probe = {
+                probeThread = Thread.currentThread().name
+                VideoFormat("mp4", "video/avc")
+            }
+        )
+
+        useCase.import(source, "io-thread.mp4")
+
+        assertNotEquals(callerThread, probeThread)
     }
 
     private fun createUseCase(

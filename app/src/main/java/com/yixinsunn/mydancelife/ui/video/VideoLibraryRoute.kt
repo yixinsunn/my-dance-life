@@ -40,6 +40,7 @@ import com.yixinsunn.mydancelife.data.VideoEntity
 import com.yixinsunn.mydancelife.ui.import.BatchImportScreen
 import com.yixinsunn.mydancelife.ui.import.DedupeDialog
 import com.yixinsunn.mydancelife.ui.settings.QuarantineScreen
+import com.yixinsunn.mydancelife.ui.settings.SettingsScreen
 import com.yixinsunn.mydancelife.ui.player.PlayerScreen
 import com.yixinsunn.mydancelife.ui.albums.AlbumBrowseScreen
 import com.yixinsunn.mydancelife.ui.detail.VideoDetailScreen
@@ -108,6 +109,7 @@ fun VideoLibraryRoute() {
     var playingVideo by remember { mutableStateOf<VideoEntity?>(null) }
     var selectedVideoId by remember { mutableStateOf<Long?>(null) }
     var showQuarantine by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var searchResult by remember { mutableStateOf<VideoSearchResult?>(null) }
@@ -288,6 +290,31 @@ fun VideoLibraryRoute() {
             },
             onBack = { showSearch = false }
         )
+    } else if (showSettings) {
+        SettingsScreen(
+            quarantineCount = QuarantineManager.list(quarantineDirectory).size,
+            restoreAvailability = RestoreGate.evaluate(
+                databaseHealthy = app.databaseHealthy,
+                videoCount = allVideos.size,
+                hasBackup = backupDirectory.listFiles()?.isNotEmpty() == true
+            ),
+            onOpenQuarantine = {
+                quarantineEntries = QuarantineManager.list(quarantineDirectory)
+                showSettings = false
+                showQuarantine = true
+            },
+            onRestoreMetadata = {
+                scope.launch {
+                    MetadataRestorer.restore(
+                        backupDirectory = backupDirectory,
+                        store = RoomRestoreVideoStore(app.database)
+                    )
+                    app.markDatabaseHealthy()
+                    app.requestMetadataExport()
+                }
+            },
+            onBack = { showSettings = false }
+        )
     } else if (showQuarantine) {
         QuarantineScreen(
             entries = quarantineEntries,
@@ -295,7 +322,10 @@ fun VideoLibraryRoute() {
                 QuarantineManager.clear(quarantineDirectory)
                 quarantineEntries = emptyList()
             },
-            onBack = { showQuarantine = false }
+            onBack = {
+                showQuarantine = false
+                showSettings = true
+            }
         )
     } else if (currentBatchState != null) {
         BatchImportScreen(
@@ -323,25 +353,7 @@ fun VideoLibraryRoute() {
             onVideoLongClick = { videoId ->
                 pendingDelete = allVideos.find { it.id == videoId }
             },
-            onOpenQuarantine = {
-                quarantineEntries = QuarantineManager.list(quarantineDirectory)
-                showQuarantine = true
-            },
-            restoreAvailability = RestoreGate.evaluate(
-                databaseHealthy = app.databaseHealthy,
-                videoCount = allVideos.size,
-                hasBackup = backupDirectory.listFiles()?.isNotEmpty() == true
-            ),
-            onRestoreMetadata = {
-                scope.launch {
-                    MetadataRestorer.restore(
-                        backupDirectory = backupDirectory,
-                        store = RoomRestoreVideoStore(app.database)
-                    )
-                    app.markDatabaseHealthy()
-                    app.requestMetadataExport()
-                }
-            },
+            onOpenSettings = { showSettings = true },
             title = "视频库",
             albums = albums.map { Album(it.id, it.name, it.parentId, it.sortOrder) },
             selectedAlbumId = selectedAlbumId,

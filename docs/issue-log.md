@@ -12,3 +12,16 @@
 | 2026-12-14 | C19 | 设计中「设置页」在 IA 中不存在；隔离区入口暂挂视频库页顶部 | 入口位置与设计不一致 | 设置页设计确定后迁移入口 |
 | 2026-12-14 | C20 | 元数据导出当前仅含 videos 索引（schema v1）；tags/albums/notes/plans 待 v2/v3 后由 C20.5 扩展 | 当前版本无法恢复完整元数据 | C20.5（C38/C56 之后） |
 | 2026-12-14 | C29 | 设计中的「最近 10 帧解码输出缓存」未实现：SurfaceView + ExoPlayer 无公开解码帧输出 API；当前采用帧位置缓存 + 帧边界对齐，后退逐帧仍走 EXACT seek | 长 GOP/4K 后退逐帧可能有延迟 | 交付后评估自定义 Renderer 或 TextureView 预取 |
+
+## 处理结果（2026-12-14，按 cycle 标准修复）
+
+| 编号 | 状态 | 处理说明 |
+|---|---|---|
+| C08 `.m4v` | ✅ 已修复 | `.m4v` 作为 MP4 容器变体纳入兼容扩展名（`ImportFormatPolicy` + 测试更新） |
+| C11 调试入口 | ✅ 已关闭 | 由 C13 批量导入界面 + C16.5 SAF 入口取代，用户已可导入 |
+| C13 SAF 接入 | ✅ 已关闭 | C16.5 已接入 `OpenMultipleDocuments` + `ContentUriResolver` + debug-only FileProvider |
+| C16.5 真机演练 | ✅ 已关闭 | 解析/跳过/进度/汇总均有自动化测试；真机手动演练归入 C24 手工项 |
+| C17 主线程/ANR | ✅ 已修复 | `ImportUseCase` 全链路 `withContext(Dispatchers.IO)`，缩略图随导入在 IO 线程执行、UI 不阻塞；新增线程调度测试 |
+| C19 设置页入口 | ✅ 已修复 | 新增 `SettingsScreen`，隔离区（带文件数）与恢复入口迁入设置页；视频库页「设置」按钮进入 |
+| C20 导出范围 | ✅ 已关闭 | C20.5 已扩展为 9 张表全量导出/恢复，并有完整集成测试 |
+| C29 解码帧缓存 | ✅ 已修复 | 新增 `FramePreviewCache`（10 帧 LRU），逐帧步进后台解码缓存并叠加帧预览；播放/拖动进度条时清除预览 |

@@ -3,10 +3,12 @@ package com.yixinsunn.mydancelife.ui.player
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.SystemClock
 import android.view.SurfaceView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -34,11 +36,14 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -63,11 +68,15 @@ import com.yixinsunn.mydancelife.domain.FramePositionCache
 import com.yixinsunn.mydancelife.domain.FrameStepPolicy
 import com.yixinsunn.mydancelife.domain.PlaybackSpeeds
 import com.yixinsunn.mydancelife.domain.SeekThrottle
+import com.yixinsunn.mydancelife.data.FramePreviewCache
 import com.yixinsunn.mydancelife.domain.SwipeSeekPolicy
 import com.yixinsunn.mydancelife.domain.TimelineNote
 import com.yixinsunn.mydancelife.ui.video.DeleteVideoDialog
 import java.io.File
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun PlayerScreen(
@@ -103,6 +112,8 @@ fun PlayerScreen(
     var showNoteDialog by remember { mutableStateOf(false) }
     var noteDraft by remember { mutableStateOf("") }
     var notePositionMs by remember { mutableLongStateOf(0L) }
+    var framePreview by remember { mutableStateOf<Bitmap?>(null) }
+    val uiScope = rememberCoroutineScope()
     var loopEnabled by remember { mutableStateOf(false) }
     var snapAToKeyframe by remember { mutableStateOf(false) }
     var aPositionMs by remember { mutableStateOf<Long?>(null) }
@@ -221,6 +232,14 @@ fun PlayerScreen(
                     )
                 }
         )
+        framePreview?.let { bitmap ->
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit
+            )
+        }
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -252,6 +271,13 @@ fun PlayerScreen(
                         player.seekTo(target)
                         positionMs = target
                         framePositionCache.push(target)
+                        if (frameStepMs != null) {
+                            uiScope.launch {
+                                framePreview = withContext(Dispatchers.IO) {
+                                    FramePreviewCache.get(videoPath, target)
+                                }
+                            }
+                        }
                     }
                 ) {
                     Text("上一帧", color = Color.White)
@@ -269,6 +295,13 @@ fun PlayerScreen(
                         player.seekTo(target)
                         positionMs = target
                         framePositionCache.push(target)
+                        if (frameStepMs != null) {
+                            uiScope.launch {
+                                framePreview = withContext(Dispatchers.IO) {
+                                    FramePreviewCache.get(videoPath, target)
+                                }
+                            }
+                        }
                     }
                 ) {
                     Text("下一帧", color = Color.White)
@@ -377,6 +410,7 @@ fun PlayerScreen(
                     },
                     onValueChange = { fraction ->
                         isDragging = true
+                        framePreview = null
                         val rawPosition = (fraction * durationMs).toLong()
                         positionMs = frameStepMs
                             ?.let { step -> FrameStepPolicy.snapToFrame(rawPosition, step) }
@@ -413,7 +447,12 @@ fun PlayerScreen(
             Row {
                 Button(
                     onClick = {
-                        if (player.isPlaying) player.pause() else player.play()
+                        if (player.isPlaying) {
+                            player.pause()
+                        } else {
+                            framePreview = null
+                            player.play()
+                        }
                     }
                 ) {
                     Text(if (isPlaying) "暂停" else "播放")

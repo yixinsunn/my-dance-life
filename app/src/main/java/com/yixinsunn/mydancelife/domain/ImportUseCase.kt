@@ -8,6 +8,8 @@ import com.yixinsunn.mydancelife.data.ThumbnailGenerator
 import com.yixinsunn.mydancelife.data.VideoFormat
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 sealed class ImportResult {
     data class Success(val videoId: Long, val storedName: String) : ImportResult()
@@ -46,6 +48,14 @@ class ImportUseCase(
         source: File,
         originalName: String,
         allowDuplicate: Boolean = false
+    ): ImportResult = withContext(Dispatchers.IO) {
+        importInternal(source, originalName, allowDuplicate)
+    }
+
+    private suspend fun importInternal(
+        source: File,
+        originalName: String,
+        allowDuplicate: Boolean
     ): ImportResult {
         if (!source.exists() || !source.isFile) {
             return ImportResult.Failure(ImportFailureReason.SOURCE_MISSING)
