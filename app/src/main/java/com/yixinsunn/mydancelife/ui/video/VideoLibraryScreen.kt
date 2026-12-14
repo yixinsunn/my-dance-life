@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.yixinsunn.mydancelife.domain.DurationFormatter
 import com.yixinsunn.mydancelife.domain.VideoListItem
 import com.yixinsunn.mydancelife.domain.Album
+import com.yixinsunn.mydancelife.domain.AlbumTreeFlattener
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -50,10 +51,16 @@ fun VideoLibraryScreen(
     albums: List<Album> = emptyList(),
     selectedAlbumId: Long? = null,
     onAlbumSelected: (Long) -> Unit = {},
-    onCreateAlbum: (String) -> Unit = {},
+    onCreateAlbum: (String, Long?) -> Unit = { _, _ -> },
+    onRenameAlbum: (Long, String) -> Unit = { _, _ -> },
+    onDeleteAlbum: (Long, Boolean) -> Unit = { _, _ -> },
     onSearch: () -> Unit = {}
 ) {
     var showCreateAlbum by remember { mutableStateOf(false) }
+    var showAlbumManager by remember { mutableStateOf(false) }
+    var subAlbumParent by remember { mutableStateOf<Album?>(null) }
+    var renamingAlbum by remember { mutableStateOf<Album?>(null) }
+    var deletingAlbum by remember { mutableStateOf<Album?>(null) }
     var newAlbumName by remember { mutableStateOf("") }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -85,13 +92,16 @@ fun VideoLibraryScreen(
             TextButton(onClick = { onAlbumSelected(-1L) }) {
                 Text("全部视频", color = MaterialTheme.colorScheme.primary)
             }
-            albums.forEach { album ->
-                TextButton(onClick = { onAlbumSelected(album.id) }) {
-                    Text(album.name)
+            AlbumTreeFlattener.flatten(albums).forEach { row ->
+                TextButton(onClick = { onAlbumSelected(row.album.id) }) {
+                    Text("　".repeat(row.depth) + row.album.name)
                 }
             }
             TextButton(onClick = { showCreateAlbum = true }) {
                 Text("新建相簿")
+            }
+            TextButton(onClick = { showAlbumManager = true }) {
+                Text("管理相簿")
             }
         }
         Row(
@@ -177,7 +187,7 @@ fun VideoLibraryScreen(
                 TextButton(
                     enabled = newAlbumName.isNotBlank(),
                     onClick = {
-                        onCreateAlbum(newAlbumName.trim())
+                        onCreateAlbum(newAlbumName.trim(), null)
                         newAlbumName = ""
                         showCreateAlbum = false
                     }
@@ -187,6 +197,115 @@ fun VideoLibraryScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showCreateAlbum = false }) { Text("取消") }
+            }
+        )
+    }
+
+    if (showAlbumManager) {
+        AlertDialog(
+            onDismissRequest = { showAlbumManager = false },
+            title = { Text("管理相簿") },
+            text = {
+                Column {
+                    AlbumTreeFlattener.flatten(albums).forEach { row ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("　".repeat(row.depth) + row.album.name, modifier = Modifier.weight(1f))
+                            TextButton(onClick = {
+                                subAlbumParent = row.album
+                                newAlbumName = ""
+                                showAlbumManager = false
+                            }) { Text("子相簿") }
+                            TextButton(onClick = {
+                                renamingAlbum = row.album
+                                newAlbumName = row.album.name
+                                showAlbumManager = false
+                            }) { Text("重命名") }
+                            TextButton(onClick = {
+                                deletingAlbum = row.album
+                                showAlbumManager = false
+                            }) { Text("删除") }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAlbumManager = false }) { Text("关闭") }
+            }
+        )
+    }
+
+    subAlbumParent?.let { parent ->
+        AlertDialog(
+            onDismissRequest = { subAlbumParent = null },
+            title = { Text("新建子相簿") },
+            text = {
+                OutlinedTextField(
+                    value = newAlbumName,
+                    onValueChange = { newAlbumName = it },
+                    label = { Text("相簿名称") },
+                    modifier = Modifier.fillMaxWidth().testTag("album-name-input")
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = newAlbumName.isNotBlank(),
+                    onClick = {
+                        onCreateAlbum(newAlbumName.trim(), parent.id)
+                        newAlbumName = ""
+                        subAlbumParent = null
+                    }
+                ) { Text("保存") }
+            },
+            dismissButton = {
+                TextButton(onClick = { subAlbumParent = null }) { Text("取消") }
+            }
+        )
+    }
+
+    renamingAlbum?.let { album ->
+        AlertDialog(
+            onDismissRequest = { renamingAlbum = null },
+            title = { Text("重命名相簿") },
+            text = {
+                OutlinedTextField(
+                    value = newAlbumName,
+                    onValueChange = { newAlbumName = it },
+                    label = { Text("相簿名称") },
+                    modifier = Modifier.fillMaxWidth().testTag("album-name-input")
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = newAlbumName.isNotBlank(),
+                    onClick = {
+                        onRenameAlbum(album.id, newAlbumName.trim())
+                        newAlbumName = ""
+                        renamingAlbum = null
+                    }
+                ) { Text("保存") }
+            },
+            dismissButton = {
+                TextButton(onClick = { renamingAlbum = null }) { Text("取消") }
+            }
+        )
+    }
+
+    deletingAlbum?.let { album ->
+        AlertDialog(
+            onDismissRequest = { deletingAlbum = null },
+            title = { Text("删除相簿") },
+            text = { Text("「${album.name}」要如何删除？视频本身不会被删除。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDeleteAlbum(album.id, true)
+                    deletingAlbum = null
+                }) { Text("连同子相簿") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    onDeleteAlbum(album.id, false)
+                    deletingAlbum = null
+                }) { Text("仅删此相簿") }
             }
         )
     }

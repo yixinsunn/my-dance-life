@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import com.yixinsunn.mydancelife.domain.Plan
@@ -33,7 +34,8 @@ class PlanScreenTest {
                 onPriorityChange = { _, _ -> },
                 onStatusChange = { _, _ -> },
                 onReorder = {},
-                onDelete = {}
+                onDelete = {},
+                onUpdate = { _, _, _ -> }
             )
         }
 
@@ -53,7 +55,8 @@ class PlanScreenTest {
                 onPriorityChange = { _, _ -> },
                 onStatusChange = { _, _ -> },
                 onReorder = {},
-                onDelete = {}
+                onDelete = {},
+                onUpdate = { _, _, _ -> }
             )
         }
 
@@ -78,7 +81,8 @@ class PlanScreenTest {
                     changedStatus = status
                 },
                 onReorder = {},
-                onDelete = {}
+                onDelete = {},
+                onUpdate = { _, _, _ -> }
             )
         }
 
@@ -98,7 +102,8 @@ class PlanScreenTest {
                 onPriorityChange = { _, _ -> },
                 onStatusChange = { _, _ -> },
                 onReorder = { reordered = it },
-                onDelete = {}
+                onDelete = {},
+                onUpdate = { _, _, _ -> }
             )
         }
 
@@ -107,5 +112,36 @@ class PlanScreenTest {
         }
 
         assertEquals(listOf(2L, 1L), reordered)
+    }
+
+    @Test
+    fun editDialogReportsUpdatedTitleAndDetail() {
+        var updatedId = 0L
+        var updatedTitle = ""
+        var updatedDetail = ""
+        composeRule.setContent {
+            PlanScreen(
+                plans = listOf(planA),
+                onCreate = {},
+                onPriorityChange = { _, _ -> },
+                onStatusChange = { _, _ -> },
+                onReorder = {},
+                onDelete = {},
+                onUpdate = { id, title, model ->
+                    updatedId = id
+                    updatedTitle = title
+                    updatedDetail = model.text
+                }
+            )
+        }
+
+        composeRule.onNodeWithText("编辑").performClick()
+        composeRule.onNodeWithTag("plan-edit-title").performTextReplacement("新标题")
+        composeRule.onNodeWithTag("rich-text-input").performTextInput("新详情")
+        composeRule.onNodeWithText("保存").performClick()
+
+        assertEquals(1L, updatedId)
+        assertEquals("新标题", updatedTitle)
+        assertEquals("新详情", updatedDetail)
     }
 }

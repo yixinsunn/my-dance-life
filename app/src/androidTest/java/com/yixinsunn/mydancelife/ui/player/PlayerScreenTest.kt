@@ -368,6 +368,19 @@ class PlayerScreenTest {
         assertTrue(savedPosition >= 0L)
     }
 
+    @Test
+    fun showsErrorWhenVideoCannotBePlayed() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val missing = File(context.cacheDir, "qa-missing-video.mp4")
+        composeRule.setContent {
+            PlayerScreen(videoPath = missing.absolutePath, onBack = {})
+        }
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("播放失败：视频无法播放").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     private fun positionMs(): Long =
         composeRule.onNodeWithTag("player-time")
             .fetchSemanticsNode()

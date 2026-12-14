@@ -25,3 +25,19 @@
 | C19 设置页入口 | ✅ 已修复 | 新增 `SettingsScreen`，隔离区（带文件数）与恢复入口迁入设置页；视频库页「设置」按钮进入 |
 | C20 导出范围 | ✅ 已关闭 | C20.5 已扩展为 9 张表全量导出/恢复，并有完整集成测试 |
 | C29 解码帧缓存 | ✅ 已修复 | 新增 `FramePreviewCache`（10 帧 LRU），逐帧步进后台解码缓存并叠加帧预览；播放/拖动进度条时清除预览 |
+
+## QA 复核修复记录（2026-12-14，按优先级）
+
+| 优先级 | 项 | 状态/处理 |
+|---|---|---|
+| P0 | Lint 16 errors（14× Media3 `UnstableApi` + 2× `produceState`） | ✅ 已修复：`PlayerScreen` 加 `@OptIn(UnstableApi::class)`；两处 `produceState` 改为等价的 `remember + LaunchedEffect`；`lintDebug` 0 errors |
+| P0 | APK 含 `ACCESS_NETWORK_STATE` | ✅ 已修复：Manifest `tools:node="remove"`；新增 `ManifestPermissionTest`，APK 实测无任何网络权限 |
+| P0 | 全量真机测试 flaky（一次 7 失败 / 下次全过） | ⚠️ 未复现：修复后连续两次全量 131/131 通过；保持观察，未做改变测试标准的处理 |
+| P1 | 计划标题/富文本详情编辑 UI 缺失 | ✅ 已修复：`PlanUseCase.update` + `PlanScreen` 编辑弹窗（标题 + RichTextEditor），测试通过 |
+| P1 | 相簿嵌套管理 UI 缺失 | ✅ 已修复：视频库页「管理相簿」支持嵌套展示、新建子相簿、重命名、双策略删除，测试通过 |
+| P1 | 标签管理页无入口 | ✅ 已修复：设置页新增「标签管理」→ `TagManagementRoute`，测试通过 |
+| P1 | 播放解码失败无处理 | ✅ 已修复：`PlayerScreen` 监听 `onPlayerError` 显示「播放失败：视频无法播放」，测试通过 |
+| P1 | 时间轴笔记编辑/删除 UI、详情页笔记列表入口 | ⏳ 未处理（本轮按优先级未及，记录待后续） |
+| P1 | 路由级 E2E（SAF→导入→列表、搜索→播放器定位、详情编辑→DB） | ⏳ 未处理（记录待后续） |
+| P1 | 真机 force-stop 持久化、并发压力测试、损坏 DB 启动→恢复 E2E | ⏳ 未处理（记录待后续） |
+| P0 | M0 C01–C04 性能 spike、C24/C37/C55/C60 手工验收 | ⏳ 需多规格素材与真机人工操作 |

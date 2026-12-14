@@ -56,6 +56,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -116,6 +117,7 @@ fun PlayerScreen(
     var noteDraft by remember { mutableStateOf("") }
     var notePositionMs by remember { mutableLongStateOf(0L) }
     var framePreview by remember { mutableStateOf<Bitmap?>(null) }
+    var playbackError by remember { mutableStateOf<String?>(null) }
     val uiScope = rememberCoroutineScope()
     var loopEnabled by remember { mutableStateOf(false) }
     var snapAToKeyframe by remember { mutableStateOf(false) }
@@ -133,6 +135,10 @@ fun PlayerScreen(
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                playbackError = "播放失败：视频无法播放"
             }
         }
         player.addListener(listener)
@@ -248,6 +254,13 @@ fun PlayerScreen(
                 .align(Alignment.BottomCenter)
                 .padding(16.dp)
         ) {
+            playbackError?.let { message ->
+                Text(
+                    text = message,
+                    color = Color.Red,
+                    modifier = Modifier.testTag("player-error")
+                )
+            }
             activeBubble?.let { note ->
                 Text(
                     text = "笔记：${note.content}",

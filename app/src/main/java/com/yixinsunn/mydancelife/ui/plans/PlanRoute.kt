@@ -35,6 +35,9 @@ fun PlanRoute() {
         },
         onDelete = { id ->
             scope.launch { useCase.delete(id) }
+        },
+        onUpdate = { id, title, detail ->
+            scope.launch { useCase.update(id, title, detail) }
         }
     )
 }

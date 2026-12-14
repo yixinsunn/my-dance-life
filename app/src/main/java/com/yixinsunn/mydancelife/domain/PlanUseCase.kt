@@ -63,6 +63,17 @@ class PlanUseCase(
         )
     }
 
+    suspend fun update(id: Long, title: String, detail: RichTextModel) {
+        val existing = dao.getById(id) ?: return
+        dao.update(
+            existing.copy(
+                title = title,
+                detail = RichTextHtml.toHtml(detail),
+                detailPlain = detail.text
+            )
+        )
+    }
+
     suspend fun reorder(orderedIds: List<Long>) {
         orderedIds.forEachIndexed { index, id ->
             dao.getById(id)?.let { existing ->

@@ -19,6 +19,7 @@ fun SettingsScreen(
     quarantineCount: Int,
     restoreAvailability: RestoreAvailability,
     onOpenQuarantine: () -> Unit,
+    onOpenTagManagement: () -> Unit = {},
     onRestoreMetadata: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -34,6 +35,9 @@ fun SettingsScreen(
         }
         TextButton(onClick = onOpenQuarantine) {
             Text("隔离区（$quarantineCount 个文件）")
+        }
+        TextButton(onClick = onOpenTagManagement) {
+            Text("标签管理")
         }
         RestoreAction(
             availability = restoreAvailability,

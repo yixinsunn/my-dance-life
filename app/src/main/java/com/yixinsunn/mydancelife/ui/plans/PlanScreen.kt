@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import com.yixinsunn.mydancelife.domain.Plan
 import com.yixinsunn.mydancelife.domain.PlanPriority
 import com.yixinsunn.mydancelife.domain.PlanStatus
+import com.yixinsunn.mydancelife.domain.RichTextModel
+import com.yixinsunn.mydancelife.ui.editor.RichTextEditor
 import kotlin.math.roundToInt
 
 @Composable
@@ -39,10 +41,14 @@ fun PlanScreen(
     onPriorityChange: (Long, PlanPriority) -> Unit,
     onStatusChange: (Long, PlanStatus) -> Unit,
     onReorder: (List<Long>) -> Unit,
-    onDelete: (Long) -> Unit
+    onDelete: (Long) -> Unit,
+    onUpdate: (Long, String, RichTextModel) -> Unit = { _, _, _ -> }
 ) {
     var showCreate by remember { mutableStateOf(false) }
     var newTitle by remember { mutableStateOf("") }
+    var editingPlan by remember { mutableStateOf<Plan?>(null) }
+    var editTitle by remember { mutableStateOf("") }
+    var editDetail by remember { mutableStateOf(RichTextModel("", emptyList())) }
     val rowHeightPx = with(LocalDensity.current) { 56.dp.toPx() }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
@@ -126,6 +132,13 @@ fun PlanScreen(
                         ) {
                             Text(if (plan.status == PlanStatus.DONE) "已完成" else "标记完成")
                         }
+                        TextButton(onClick = {
+                            editingPlan = plan
+                            editTitle = plan.title
+                            editDetail = plan.detail
+                        }) {
+                            Text("编辑")
+                        }
                         TextButton(onClick = { onDelete(plan.id) }) {
                             Text("删除")
                         }
@@ -161,6 +174,41 @@ fun PlanScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showCreate = false }) { Text("取消") }
+            }
+        )
+    }
+
+    editingPlan?.let { plan ->
+        AlertDialog(
+            onDismissRequest = { editingPlan = null },
+            title = { Text("编辑计划") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = editTitle,
+                        onValueChange = { editTitle = it },
+                        label = { Text("计划标题") },
+                        modifier = Modifier.testTag("plan-edit-title")
+                    )
+                    RichTextEditor(
+                        initialModel = plan.detail,
+                        onModelChange = { editDetail = it }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = editTitle.isNotBlank(),
+                    onClick = {
+                        onUpdate(plan.id, editTitle.trim(), editDetail)
+                        editingPlan = null
+                    }
+                ) {
+                    Text("保存")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingPlan = null }) { Text("取消") }
             }
         )
     }

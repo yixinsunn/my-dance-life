@@ -41,6 +41,7 @@ import com.yixinsunn.mydancelife.ui.import.BatchImportScreen
 import com.yixinsunn.mydancelife.ui.import.DedupeDialog
 import com.yixinsunn.mydancelife.ui.settings.QuarantineScreen
 import com.yixinsunn.mydancelife.ui.settings.SettingsScreen
+import com.yixinsunn.mydancelife.ui.tags.TagManagementRoute
 import com.yixinsunn.mydancelife.ui.player.PlayerScreen
 import com.yixinsunn.mydancelife.ui.albums.AlbumBrowseScreen
 import com.yixinsunn.mydancelife.ui.detail.VideoDetailScreen
@@ -110,6 +111,7 @@ fun VideoLibraryRoute() {
     var selectedVideoId by remember { mutableStateOf<Long?>(null) }
     var showQuarantine by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showTagManagement by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var searchResult by remember { mutableStateOf<VideoSearchResult?>(null) }
@@ -290,6 +292,8 @@ fun VideoLibraryRoute() {
             },
             onBack = { showSearch = false }
         )
+    } else if (showTagManagement) {
+        TagManagementRoute(onBack = { showTagManagement = false })
     } else if (showSettings) {
         SettingsScreen(
             quarantineCount = QuarantineManager.list(quarantineDirectory).size,
@@ -303,6 +307,7 @@ fun VideoLibraryRoute() {
                 showSettings = false
                 showQuarantine = true
             },
+            onOpenTagManagement = { showTagManagement = true },
             onRestoreMetadata = {
                 scope.launch {
                     MetadataRestorer.restore(
@@ -358,9 +363,16 @@ fun VideoLibraryRoute() {
             albums = albums.map { Album(it.id, it.name, it.parentId, it.sortOrder) },
             selectedAlbumId = selectedAlbumId,
             onAlbumSelected = { albumId -> selectedAlbumId = albumId },
-            onCreateAlbum = { name ->
+            onCreateAlbum = { name, parentId ->
+                scope.launch { albumUseCase.create(name, parentId) }
+            },
+            onRenameAlbum = { id, name ->
+                scope.launch { albumUseCase.rename(id, name) }
+            },
+            onDeleteAlbum = { id, recursive ->
                 scope.launch {
-                    albumUseCase.create(name, parentId = null)
+                    albumUseCase.delete(id, recursive)
+                    if (selectedAlbumId == id) selectedAlbumId = ALL_VIDEOS_ALBUM_ID
                 }
             },
             onSearch = {

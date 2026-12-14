@@ -46,4 +46,23 @@ class SettingsScreenTest {
 
         composeRule.onNodeWithText("恢复元数据").assertIsDisplayed()
     }
+
+    @Test
+    fun opensTagManagement() {
+        var opened = false
+        composeRule.setContent {
+            SettingsScreen(
+                quarantineCount = 0,
+                restoreAvailability = RestoreAvailability.Unavailable.NormalState,
+                onOpenQuarantine = {},
+                onOpenTagManagement = { opened = true },
+                onRestoreMetadata = {},
+                onBack = {}
+            )
+        }
+
+        composeRule.onNodeWithText("标签管理").performClick()
+
+        assertTrue(opened)
+    }
 }

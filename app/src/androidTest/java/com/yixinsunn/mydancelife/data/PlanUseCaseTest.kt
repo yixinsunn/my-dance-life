@@ -63,4 +63,15 @@ class PlanUseCaseTest {
         useCase.delete(second)
         assertEquals(listOf("每天 30 分钟律动"), useCase.observeAll().first().map { it.title })
     }
+
+    @Test
+    fun updatesPlanTitleAndRichTextDetail() = runBlocking {
+        val id = useCase.create("旧标题", RichTextModel("旧详情", emptyList()))
+
+        useCase.update(id, "新标题", RichTextModel("新详情", emptyList()))
+
+        val updated = useCase.observeAll().first().first()
+        assertEquals("新标题", updated.title)
+        assertEquals("新详情", updated.detail.text)
+    }
 }

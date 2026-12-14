@@ -29,14 +29,18 @@ fun TagManagementScreen(
     tags: List<Tag>,
     onCreate: (String) -> Unit,
     onRename: (Long, String) -> Unit,
-    onDelete: (Long) -> Unit
+    onDelete: (Long) -> Unit,
+    onBack: () -> Unit = {}
 ) {
     var newTagName by remember { mutableStateOf("") }
     var renamingTag by remember { mutableStateOf<Tag?>(null) }
     var renameDraft by remember { mutableStateOf("") }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Text("标签管理", style = MaterialTheme.typography.titleLarge)
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("返回") }
+            Text("标签管理", style = MaterialTheme.typography.titleLarge)
+        }
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)

@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import com.yixinsunn.mydancelife.domain.VideoListItem
@@ -97,13 +98,17 @@ class VideoLibraryScreenTest {
     @Test
     fun createAlbumDialogReportsAlbumName() {
         var createdName = ""
+        var createdParent: Long? = -2L
         composeRule.setContent {
             VideoLibraryScreen(
                 items = emptyList(),
                 onImport = {},
                 onVideoClick = {},
                 albums = listOf(Album(1, "决赛", null, 0)),
-                onCreateAlbum = { createdName = it }
+                onCreateAlbum = { name, parentId ->
+                    createdName = name
+                    createdParent = parentId
+                }
             )
         }
 
@@ -112,5 +117,59 @@ class VideoLibraryScreenTest {
         composeRule.onNodeWithText("保存").performClick()
 
         assertEquals("2026 上海", createdName)
+        assertEquals(null, createdParent)
+    }
+
+    @Test
+    fun albumManagerCreatesChildAlbum() {
+        var createdName = ""
+        var parentId = -1L
+        composeRule.setContent {
+            VideoLibraryScreen(
+                items = emptyList(),
+                onImport = {},
+                onVideoClick = {},
+                albums = listOf(Album(1, "全部赛事", null, 0)),
+                onCreateAlbum = { name, parent ->
+                    createdName = name
+                    parentId = parent ?: -1L
+                }
+            )
+        }
+
+        composeRule.onNodeWithText("管理相簿").performClick()
+        composeRule.onNodeWithText("子相簿").performClick()
+        composeRule.onNodeWithTag("album-name-input").performTextInput("2026 上海")
+        composeRule.onNodeWithText("保存").performClick()
+
+        assertEquals("2026 上海", createdName)
+        assertEquals(1L, parentId)
+    }
+
+    @Test
+    fun albumManagerRenamesAndDeletesRecursively() {
+        var renamedTo = ""
+        var deletedRecursive: Boolean? = null
+        composeRule.setContent {
+            VideoLibraryScreen(
+                items = emptyList(),
+                onImport = {},
+                onVideoClick = {},
+                albums = listOf(Album(1, "全部赛事", null, 0)),
+                onRenameAlbum = { _, name -> renamedTo = name },
+                onDeleteAlbum = { _, recursive -> deletedRecursive = recursive }
+            )
+        }
+
+        composeRule.onNodeWithText("管理相簿").performClick()
+        composeRule.onNodeWithText("重命名").performClick()
+        composeRule.onNodeWithTag("album-name-input").performTextReplacement("赛事合集")
+        composeRule.onNodeWithText("保存").performClick()
+        assertEquals("赛事合集", renamedTo)
+
+        composeRule.onNodeWithText("管理相簿").performClick()
+        composeRule.onNodeWithText("删除").performClick()
+        composeRule.onNodeWithText("连同子相簿").performClick()
+        assertEquals(true, deletedRecursive)
     }
 }
