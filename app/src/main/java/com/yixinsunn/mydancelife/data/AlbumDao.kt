@@ -49,4 +49,19 @@ interface AlbumDao {
             "WHERE va.albumId = :albumId ORDER BY v.takenAt DESC"
     )
     fun observeVideosForAlbum(albumId: Long): Flow<List<VideoEntity>>
+
+    @Query("SELECT * FROM albums ORDER BY id ASC")
+    suspend fun getAll(): List<AlbumEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(albums: List<AlbumEntity>)
+
+    @Query("SELECT * FROM video_albums")
+    suspend fun getAllVideoAlbums(): List<VideoAlbumEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAllVideoAlbums(relations: List<VideoAlbumEntity>)
+
+    @Query("DELETE FROM video_albums")
+    suspend fun deleteAllVideoAlbums()
 }

@@ -27,4 +27,10 @@ interface TimelineNoteDao {
 
     @Delete
     suspend fun delete(note: TimelineNoteEntity)
+
+    @Query("SELECT * FROM timeline_notes ORDER BY id ASC")
+    suspend fun getAll(): List<TimelineNoteEntity>
+
+    @Insert
+    suspend fun insertAll(notes: List<TimelineNoteEntity>)
 }

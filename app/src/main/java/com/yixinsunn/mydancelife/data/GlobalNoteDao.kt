@@ -19,4 +19,10 @@ interface GlobalNoteDao {
 
     @Insert
     suspend fun insert(note: GlobalNoteEntity): Long
+
+    @Query("SELECT * FROM global_notes ORDER BY id ASC")
+    suspend fun getAll(): List<GlobalNoteEntity>
+
+    @Insert
+    suspend fun insertAll(notes: List<GlobalNoteEntity>)
 }

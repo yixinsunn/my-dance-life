@@ -48,4 +48,19 @@ interface TagDao {
             "WHERE vt.videoId = :videoId ORDER BY t.name ASC"
     )
     fun observeTagsForVideo(videoId: Long): Flow<List<TagEntity>>
+
+    @Query("SELECT * FROM tags ORDER BY id ASC")
+    suspend fun getAll(): List<TagEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(tags: List<TagEntity>)
+
+    @Query("SELECT * FROM video_tags")
+    suspend fun getAllVideoTags(): List<VideoTagEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAllVideoTags(relations: List<VideoTagEntity>)
+
+    @Query("DELETE FROM video_tags")
+    suspend fun deleteAllVideoTags()
 }

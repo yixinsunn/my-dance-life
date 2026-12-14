@@ -1,6 +1,12 @@
 package com.yixinsunn.mydancelife.data
 
-class RoomRestoreVideoStore(private val videoDao: VideoDao) : RestoreVideoStore {
+import androidx.room.withTransaction
+
+class RoomRestoreVideoStore(
+    private val database: AppDatabase
+) : RestoreVideoStore {
+
+    private val videoDao: VideoDao = database.videoDao()
 
     override suspend fun clearVideos() {
         videoDao.deleteAll()
@@ -26,5 +32,57 @@ class RoomRestoreVideoStore(private val videoDao: VideoDao) : RestoreVideoStore 
             }
         )
         return videos.size
+    }
+
+    override suspend fun restoreFull(snapshot: MetadataSnapshot) {
+        database.withTransaction {
+            val sqlite = database.openHelper.writableDatabase
+            sqlite.execSQL("DELETE FROM video_tags")
+            sqlite.execSQL("DELETE FROM video_albums")
+            sqlite.execSQL("DELETE FROM timeline_notes")
+            sqlite.execSQL("DELETE FROM global_notes")
+            sqlite.execSQL("DELETE FROM videos")
+            sqlite.execSQL("DELETE FROM tags")
+            sqlite.execSQL("DELETE FROM albums")
+            sqlite.execSQL("DELETE FROM free_notes")
+            sqlite.execSQL("DELETE FROM plans")
+
+            insertVideos(snapshot.videos)
+            database.tagDao().insertAll(
+                snapshot.tags.map { TagEntity(it.id, it.name, it.createdAt) }
+            )
+            database.albumDao().insertAll(
+                snapshot.albums.map { AlbumEntity(it.id, it.name, it.parentId, it.sortOrder) }
+            )
+            database.freeNoteDao().insertAll(
+                snapshot.freeNotes.map {
+                    FreeNoteEntity(it.id, it.content, it.contentPlain, it.createdAt, it.updatedAt)
+                }
+            )
+            database.planDao().insertAll(
+                snapshot.plans.map {
+                    PlanEntity(
+                        it.id, it.title, it.detail, it.detailPlain,
+                        it.priority, it.status, it.sortOrder, it.completedAt
+                    )
+                }
+            )
+            database.timelineNoteDao().insertAll(
+                snapshot.timelineNotes.map {
+                    TimelineNoteEntity(it.id, it.videoId, it.positionMs, it.content, it.createdAt, it.updatedAt)
+                }
+            )
+            database.globalNoteDao().insertAll(
+                snapshot.globalNotes.map {
+                    GlobalNoteEntity(it.id, it.videoId, it.content, it.contentPlain, it.updatedAt)
+                }
+            )
+            database.tagDao().insertAllVideoTags(
+                snapshot.videoTags.map { VideoTagEntity(it.videoId, it.tagId) }
+            )
+            database.albumDao().insertAllVideoAlbums(
+                snapshot.videoAlbums.map { VideoAlbumEntity(it.videoId, it.albumId) }
+            )
+        }
     }
 }

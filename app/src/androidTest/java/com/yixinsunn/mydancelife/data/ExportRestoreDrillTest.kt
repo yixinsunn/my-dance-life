@@ -71,7 +71,7 @@ class ExportRestoreDrillTest {
         dao.deleteAll()
         val restoreResult = MetadataRestorer.restore(
             backupDirectory = backupDirectory,
-            store = RoomRestoreVideoStore(dao)
+            store = RoomRestoreVideoStore(database)
         )
 
         assertTrue(restoreResult is RestoreResult.Success)

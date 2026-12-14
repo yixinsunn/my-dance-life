@@ -338,7 +338,7 @@ fun VideoLibraryRoute() {
                 scope.launch {
                     MetadataRestorer.restore(
                         backupDirectory = backupDirectory,
-                        store = RoomRestoreVideoStore(app.database.videoDao())
+                        store = RoomRestoreVideoStore(app.database)
                     )
                     app.markDatabaseHealthy()
                     app.requestMetadataExport()

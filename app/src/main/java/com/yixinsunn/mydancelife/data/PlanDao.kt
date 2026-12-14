@@ -34,4 +34,10 @@ interface PlanDao {
             "ORDER BY sortOrder ASC, id ASC"
     )
     suspend fun searchByPlain(pattern: String): List<PlanEntity>
+
+    @Query("SELECT * FROM plans ORDER BY id ASC")
+    suspend fun getAll(): List<PlanEntity>
+
+    @Insert
+    suspend fun insertAll(plans: List<PlanEntity>)
 }

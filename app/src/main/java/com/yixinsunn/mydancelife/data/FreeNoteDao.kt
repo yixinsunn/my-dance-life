@@ -30,4 +30,10 @@ interface FreeNoteDao {
             "ESCAPE '\\' ORDER BY updatedAt DESC"
     )
     suspend fun searchByPlain(pattern: String): List<FreeNoteEntity>
+
+    @Query("SELECT * FROM free_notes ORDER BY id ASC")
+    suspend fun getAll(): List<FreeNoteEntity>
+
+    @Insert
+    suspend fun insertAll(notes: List<FreeNoteEntity>)
 }

@@ -22,7 +22,7 @@ class RoomRestoreVideoStoreTest {
             ApplicationProvider.getApplicationContext(),
             AppDatabase::class.java
         ).build()
-        store = RoomRestoreVideoStore(database.videoDao())
+        store = RoomRestoreVideoStore(database)
     }
 
     @After

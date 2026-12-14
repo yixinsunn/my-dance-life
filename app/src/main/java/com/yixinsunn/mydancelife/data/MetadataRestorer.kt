@@ -39,8 +39,8 @@ object MetadataRestorer {
                 continue
             }
             return try {
-                store.clearVideos()
-                RestoreResult.Success(store.insertVideos(snapshot.videos))
+                store.restoreFull(snapshot)
+                RestoreResult.Success(snapshot.videos.size)
             } catch (throwable: Throwable) {
                 RestoreResult.Failure("恢复写入失败：${throwable.message}")
             }

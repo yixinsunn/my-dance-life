@@ -5,6 +5,7 @@ import com.yixinsunn.mydancelife.data.DatabaseFactory
 import com.yixinsunn.mydancelife.data.IntegrityChecker
 import com.yixinsunn.mydancelife.data.MetadataExporter
 import com.yixinsunn.mydancelife.data.MetadataSnapshot
+import com.yixinsunn.mydancelife.data.MetadataSnapshotFactory
 import com.yixinsunn.mydancelife.data.VideoExport
 import com.yixinsunn.mydancelife.data.ExportCadence
 import com.yixinsunn.mydancelife.domain.OrphanScanner
@@ -47,25 +48,9 @@ class App : Application() {
 
     fun requestMetadataExport() {
         applicationScope.launch {
-            val snapshot = MetadataSnapshot(
-                schemaVersion = 1,
-                exportedAt = System.currentTimeMillis(),
-                videos = database.videoDao().getAll().map { video ->
-                    VideoExport(
-                        id = video.id,
-                        storedName = video.storedName,
-                        originalName = video.originalName,
-                        durationMs = video.durationMs,
-                        sizeBytes = video.sizeBytes,
-                        takenAt = video.takenAt,
-                        importedAt = video.importedAt,
-                        mimeType = video.mimeType,
-                        codec = video.codec,
-                        frameRate = video.frameRate,
-                        frameRateMode = video.frameRateMode,
-                        thumbPath = video.thumbPath
-                    )
-                }
+            val snapshot = MetadataSnapshotFactory.build(
+                database = database,
+                exportedAt = System.currentTimeMillis()
             )
             MetadataExporter.export(snapshot, File(filesDir, "backup"))
         }
