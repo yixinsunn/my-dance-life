@@ -42,4 +42,11 @@ interface AlbumDao {
             "WHERE va.videoId = :videoId ORDER BY a.sortOrder ASC, a.id ASC"
     )
     fun observeAlbumsForVideo(videoId: Long): Flow<List<AlbumEntity>>
+
+    @Query(
+        "SELECT v.* FROM videos v " +
+            "INNER JOIN video_albums va ON v.id = va.videoId " +
+            "WHERE va.albumId = :albumId ORDER BY v.takenAt DESC"
+    )
+    fun observeVideosForAlbum(albumId: Long): Flow<List<VideoEntity>>
 }

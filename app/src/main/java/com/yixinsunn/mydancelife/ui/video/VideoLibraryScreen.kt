@@ -38,7 +38,9 @@ fun VideoLibraryScreen(
     onVideoLongClick: (Long) -> Unit = {},
     onOpenQuarantine: () -> Unit = {},
     restoreAvailability: RestoreAvailability = RestoreAvailability.Unavailable.Checking,
-    onRestoreMetadata: () -> Unit = {}
+    onRestoreMetadata: () -> Unit = {},
+    title: String = "视频库",
+    onBack: (() -> Unit)? = null
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         OutlinedTextField(
@@ -56,7 +58,12 @@ fun VideoLibraryScreen(
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = "视频库", style = MaterialTheme.typography.titleLarge)
+            if (onBack != null) {
+                TextButton(onClick = onBack) {
+                    Text("返回")
+                }
+            }
+            Text(text = title, style = MaterialTheme.typography.titleLarge)
             Spacer(modifier = Modifier.width(12.dp))
             Spacer(modifier = Modifier.weight(1f))
             TextButton(onClick = onOpenQuarantine) {

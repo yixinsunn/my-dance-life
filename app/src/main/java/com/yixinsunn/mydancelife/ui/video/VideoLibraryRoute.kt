@@ -19,6 +19,7 @@ import com.yixinsunn.mydancelife.data.MetadataRestorer
 import com.yixinsunn.mydancelife.data.RoomTimelineNoteRepository
 import com.yixinsunn.mydancelife.domain.BatchImportCoordinator
 import com.yixinsunn.mydancelife.domain.BatchUiState
+import com.yixinsunn.mydancelife.domain.Album
 import com.yixinsunn.mydancelife.domain.DeleteVideoUseCase
 import com.yixinsunn.mydancelife.domain.ImportSource
 import com.yixinsunn.mydancelife.domain.ImportUseCase
@@ -31,6 +32,7 @@ import com.yixinsunn.mydancelife.ui.import.BatchImportScreen
 import com.yixinsunn.mydancelife.ui.import.DedupeDialog
 import com.yixinsunn.mydancelife.ui.settings.QuarantineScreen
 import com.yixinsunn.mydancelife.ui.player.PlayerScreen
+import com.yixinsunn.mydancelife.ui.albums.AlbumBrowseScreen
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
@@ -41,8 +43,19 @@ import kotlinx.coroutines.flow.flowOf
 fun VideoLibraryRoute() {
     val context = LocalContext.current
     val app = context.applicationContext as App
-    val videoFlow = remember { app.database.videoDao().getAllFlow() }
-    val videos by videoFlow.collectAsState(initial = emptyList())
+    val allVideosFlow = remember { app.database.videoDao().getAllFlow() }
+    val allVideos by allVideosFlow.collectAsState(initial = emptyList())
+    val albums by remember { app.database.albumDao().observeAll() }
+        .collectAsState(initial = emptyList())
+    var selectedAlbumId by remember { mutableStateOf<Long?>(null) }
+    val videosFlow = remember(selectedAlbumId) {
+        when (val albumId = selectedAlbumId) {
+            null -> flowOf(emptyList())
+            ALL_VIDEOS_ALBUM_ID -> app.database.videoDao().getAllFlow()
+            else -> app.database.albumDao().observeVideosForAlbum(albumId)
+        }
+    }
+    val videos by videosFlow.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val resolver = remember { ContentUriResolver(context) }
     val importUseCase = remember {
@@ -165,6 +178,13 @@ fun VideoLibraryRoute() {
             },
             onDone = { batchState = null }
         )
+    } else if (selectedAlbumId == null) {
+        AlbumBrowseScreen(
+            albums = albums.map { Album(it.id, it.name, it.parentId, it.sortOrder) },
+            onAllVideos = { selectedAlbumId = ALL_VIDEOS_ALBUM_ID },
+            onAlbumClick = { album -> selectedAlbumId = album.id },
+            onImport = { launcher.launch(arrayOf("video/*")) }
+        )
     } else {
         VideoLibraryScreen(
             items = videos.map { video ->
@@ -177,10 +197,10 @@ fun VideoLibraryRoute() {
             },
             onImport = { launcher.launch(arrayOf("video/*")) },
             onVideoClick = { videoId ->
-                playingVideo = videos.find { it.id == videoId }
+                playingVideo = allVideos.find { it.id == videoId }
             },
             onVideoLongClick = { videoId ->
-                pendingDelete = videos.find { it.id == videoId }
+                pendingDelete = allVideos.find { it.id == videoId }
             },
             onOpenQuarantine = {
                 quarantineEntries = QuarantineManager.list(quarantineDirectory)
@@ -188,7 +208,7 @@ fun VideoLibraryRoute() {
             },
             restoreAvailability = RestoreGate.evaluate(
                 databaseHealthy = app.databaseHealthy,
-                videoCount = videos.size,
+                videoCount = allVideos.size,
                 hasBackup = backupDirectory.listFiles()?.isNotEmpty() == true
             ),
             onRestoreMetadata = {
@@ -200,7 +220,13 @@ fun VideoLibraryRoute() {
                     app.markDatabaseHealthy()
                     app.requestMetadataExport()
                 }
-            }
+            },
+            title = if (selectedAlbumId == ALL_VIDEOS_ALBUM_ID) {
+                "全部视频"
+            } else {
+                albums.firstOrNull { it.id == selectedAlbumId }?.name ?: "相簿"
+            },
+            onBack = { selectedAlbumId = null }
         )
     }
 
@@ -226,3 +252,5 @@ fun VideoLibraryRoute() {
         )
     }
 }
+
+private const val ALL_VIDEOS_ALBUM_ID = -1L
