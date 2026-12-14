@@ -28,6 +28,7 @@ import com.yixinsunn.mydancelife.domain.ImportUseCase
 import com.yixinsunn.mydancelife.domain.ImportFailureReason
 import com.yixinsunn.mydancelife.domain.ImportResult
 import com.yixinsunn.mydancelife.domain.LatestCoroutineLauncher
+import com.yixinsunn.mydancelife.domain.PendingImportDecision
 import com.yixinsunn.mydancelife.domain.QuarantineManager
 import com.yixinsunn.mydancelife.domain.RestoreGate
 import com.yixinsunn.mydancelife.domain.SpacePolicy
@@ -53,7 +54,6 @@ import com.yixinsunn.mydancelife.ui.detail.VideoDetailScreen
 import com.yixinsunn.mydancelife.ui.detail.VideoDetailUi
 import com.yixinsunn.mydancelife.ui.search.VideoSearchScreen
 import java.io.File
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flowOf
@@ -163,6 +163,7 @@ private fun VideoLibraryContent(app: App) {
     val videos by videosFlow.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val searchLauncher = remember { LatestCoroutineLauncher() }
+    val importDecision = remember { PendingImportDecision() }
     val resolver = remember { ContentUriResolver(context) }
     val importUseCase = remember {
         ImportUseCase(
@@ -217,7 +218,6 @@ private fun VideoLibraryContent(app: App) {
     var pendingSeekMs by remember { mutableStateOf(0L) }
     var quarantineEntries by remember { mutableStateOf(emptyList<String>()) }
     var pendingDuplicate by remember { mutableStateOf<ImportSource?>(null) }
-    var pendingDecision by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
     var importJob by remember { mutableStateOf<Job?>(null) }
     var restoreMessage by remember { mutableStateOf<String?>(null) }
     var deleteMessage by remember { mutableStateOf<String?>(null) }
@@ -259,12 +259,10 @@ private fun VideoLibraryContent(app: App) {
                             }
                         },
                         duplicateDecision = { source ->
-                            val decision = CompletableDeferred<Boolean>()
+                            val decision = importDecision.request()
                             pendingDuplicate = source
-                            pendingDecision = decision
                             decision.await().also {
                                 pendingDuplicate = null
-                                pendingDecision = null
                             }
                         },
                         onItemFinished = { source ->
@@ -509,6 +507,8 @@ private fun VideoLibraryContent(app: App) {
         BatchImportScreen(
             state = currentBatchState,
             onCancel = {
+                importDecision.cancel()
+                pendingDuplicate = null
                 importJob?.cancel()
                 batchState = null
             },
@@ -571,8 +571,8 @@ private fun VideoLibraryContent(app: App) {
     pendingDuplicate?.let { source ->
         DedupeDialog(
             originalName = source.displayName,
-            onSkip = { pendingDecision?.complete(false) },
-            onImportAnyway = { pendingDecision?.complete(true) }
+            onSkip = { importDecision.resolve(false) },
+            onImportAnyway = { importDecision.resolve(true) }
         )
     }
 

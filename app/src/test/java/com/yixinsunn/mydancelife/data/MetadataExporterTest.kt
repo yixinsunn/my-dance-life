@@ -4,6 +4,7 @@ import java.io.File
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -61,5 +62,19 @@ class MetadataExporterTest {
 
         assertEquals(7, files.size)
         assertFalse(files.any { it.name.contains("1000") })
+    }
+
+    @Test
+    fun removesTemporaryFileWhenWritingFails() {
+        val backupDirectory = tempFolder.newFolder("backup-write-fails")
+        val snapshot = MetadataSnapshot(schemaVersion = 3, exportedAt = 1_000L)
+
+        val result = MetadataExporter.export(snapshot, backupDirectory) { file, _ ->
+            file.writeText("partial")
+            error("disk full")
+        }
+
+        assertNull(result)
+        assertTrue(backupDirectory.listFiles().orEmpty().isEmpty())
     }
 }

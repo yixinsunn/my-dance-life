@@ -13,12 +13,17 @@ object MetadataExporter {
         encodeDefaults = true
     }
 
-    fun export(snapshot: MetadataSnapshot, backupDirectory: File): File? {
+    fun export(
+        snapshot: MetadataSnapshot,
+        backupDirectory: File,
+        writeText: (File, String) -> Unit = { file, text -> file.writeText(text) }
+    ): File? {
+        var temporaryFile: File? = null
         return try {
             backupDirectory.mkdirs()
             val file = File(backupDirectory, "metadata-${snapshot.exportedAt}.json")
-            val temporaryFile = File(backupDirectory, "${file.name}.tmp")
-            temporaryFile.writeText(json.encodeToString(MetadataSnapshot.serializer(), snapshot))
+            temporaryFile = File(backupDirectory, "${file.name}.tmp")
+            writeText(temporaryFile, json.encodeToString(MetadataSnapshot.serializer(), snapshot))
             if (!temporaryFile.renameTo(file)) {
                 temporaryFile.delete()
                 return null
@@ -26,6 +31,7 @@ object MetadataExporter {
             pruneOldBackups(backupDirectory)
             file
         } catch (_: Throwable) {
+            temporaryFile?.delete()
             null
         }
     }

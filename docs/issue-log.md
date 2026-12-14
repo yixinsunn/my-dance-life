@@ -150,3 +150,20 @@
 - `MetadataExporter` 写 `.tmp` 中途异常时的临时文件清理未单独测试。
 - Lint warnings、中文文案资源化、无障碍/暗色模式、死代码/删除类操作仍需处理；文件删除/移动按约束等待用户明确同意。
 - Activity 级完整主链路 E2E、500MB/4K/HEVC/MOV 真机端到端验收和 16 条手工正反例仍未在本轮完整复验。
+
+## QA 第八轮收尾修复（2026-12-15）
+
+| 项 | 修复 | 验证证据 |
+|---|---|---|
+| 去重弹窗等待期间取消导入 | 新增 `PendingImportDecision` 统一管理重名决策；取消时向等待协程发送 false 并清空 `pendingDuplicate` | `PendingImportDecisionTest`、`BatchImportCoordinatorTest` 通过 |
+| 导出临时文件中途失败残留 | `MetadataExporter` 写 `.tmp` 发生异常时删除临时文件；保留原子改名成功路径 | `MetadataExporterTest#removesTemporaryFileWhenWritingFails` 通过 |
+
+**最终验证**：JVM `144/144`、真机 instrumentation `178/178`、debug/release 编译通过、Lint 0 errors（debug 2 warnings / release 3 warnings）；最新 release APK 已重新安装并冷启动成功。
+
+**仍需后续处理的非本轮代码项**：
+
+- Room Schema 的 `global_notes.videoId` 唯一索引、`albums.parentId` 自引用约束及相应 v3→v4 迁移。
+- 损坏库恢复“预检可解码后、最终写入 I/O 失败”的极端窗口。
+- VFR/高帧率逐帧精度与 A 点关键帧吸附的真实规格证据。
+- 既有 Lint warnings、中文文案资源化、无障碍/暗色、死代码清理；文件删除/移动按约束等待用户确认。
+- Activity 级完整主链路 E2E、500MB/4K/HEVC/MOV 真机端到端验收和 16 条手工正反例复验。
