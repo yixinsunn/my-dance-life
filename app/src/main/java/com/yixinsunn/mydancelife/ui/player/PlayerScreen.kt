@@ -7,11 +7,13 @@ import android.net.Uri
 import android.os.SystemClock
 import android.view.SurfaceView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -20,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,10 +39,12 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import com.yixinsunn.mydancelife.domain.DurationFormatter
+import com.yixinsunn.mydancelife.domain.PlaybackSpeeds
 import com.yixinsunn.mydancelife.domain.SeekThrottle
 import java.io.File
 import kotlinx.coroutines.delay
@@ -61,6 +66,7 @@ fun PlayerScreen(
     var durationMs by remember { mutableLongStateOf(0L) }
     var positionMs by remember { mutableLongStateOf(0L) }
     var isDragging by remember { mutableStateOf(false) }
+    var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
     val draggingState = rememberUpdatedState(isDragging)
     val seekThrottle = remember { SeekThrottle(intervalMs = 100L) }
 
@@ -123,6 +129,25 @@ fun PlayerScreen(
                 .align(Alignment.BottomCenter)
                 .padding(16.dp)
         ) {
+            Text(
+                text = "倍速 ${PlaybackSpeeds.label(playbackSpeed)}",
+                color = Color.White,
+                modifier = Modifier.testTag("current-speed")
+            )
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
+                PlaybackSpeeds.values.forEach { speed ->
+                    TextButton(
+                        onClick = {
+                            player.playbackParameters = PlaybackParameters(speed)
+                            playbackSpeed = speed
+                        }
+                    ) {
+                        Text(PlaybackSpeeds.label(speed), color = Color.White)
+                    }
+                }
+            }
             Text(
                 text = "${DurationFormatter.format(positionMs)} / " +
                     DurationFormatter.format(durationMs),

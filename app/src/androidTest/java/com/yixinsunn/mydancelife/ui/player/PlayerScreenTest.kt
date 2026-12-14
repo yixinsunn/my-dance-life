@@ -76,6 +76,45 @@ class PlayerScreenTest {
         }
     }
 
+    @Test
+    fun speedChangeUpdatesLabelWithoutResettingPosition() {
+        val videoFile = copySampleVideo()
+        composeRule.setContent {
+            PlayerScreen(videoPath = videoFile.absolutePath, onBack = {})
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("播放").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("播放").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("暂停").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitUntil(5_000) {
+            positionSeconds() >= 1
+        }
+        val secondsBefore = positionSeconds()
+
+        composeRule.onNodeWithText("1.5x").performClick()
+        composeRule.waitForIdle()
+
+        val speedText = composeRule.onNodeWithTag("current-speed")
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.Text]
+            .joinToString { it.text }
+        assertTrue(speedText.contains("1.5x"))
+        assertTrue(positionSeconds() >= secondsBefore)
+    }
+
+    private fun positionSeconds(): Int {
+        val text = composeRule.onNodeWithTag("player-time")
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.Text]
+            .joinToString { it.text }
+        val position = text.substringBefore("/").trim()
+        val parts = position.split(":")
+        return parts[0].toInt() * 60 + parts[1].toInt()
+    }
+
     private fun copySampleVideo(): File {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val assets = InstrumentationRegistry.getInstrumentation().context.assets
