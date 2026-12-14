@@ -67,4 +67,33 @@ class DatabaseRecoveryCoordinatorTest {
         context.deleteDatabase(freshName)
         Unit
     }
+
+    @Test
+    fun recoveryDoesNotDeleteCorruptFileWhenNoBackupCanBeDecoded() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val corrupt = File(context.cacheDir, "coord-corrupt-no-backup.db").apply {
+            writeText("this is not a sqlite database")
+        }
+        val backupDirectory = File(context.cacheDir, "coord-no-backup").apply { mkdirs() }
+        File(backupDirectory, "metadata-1000.json").writeText("{corrupt")
+        var deleted = false
+        val coordinator = DatabaseRecoveryCoordinator(
+            deleteCorruptDatabase = {
+                deleted = true
+                corrupt.delete()
+            },
+            openFreshDatabase = {
+                error("不应在无可恢复备份时打开新数据库")
+            },
+            backupDirectory = backupDirectory
+        )
+
+        val result = coordinator.recover()
+
+        assertTrue(result is RestoreResult.NoBackup)
+        assertFalse(deleted)
+        assertTrue(corrupt.exists())
+        corrupt.delete()
+        Unit
+    }
 }

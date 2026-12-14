@@ -39,4 +39,19 @@ class AutoSaveControllerTest {
 
         assertEquals(listOf("新内容"), saved)
     }
+
+    @Test
+    fun cancelPreventsPendingSave() = runBlocking {
+        val saved = mutableListOf<String>()
+        val controller = AutoSaveController(debounceMs = 50L) { model ->
+            saved += model.text
+        }
+
+        controller.schedule(RichTextModel("不应保存", emptyList()), this)
+        delay(20L)
+        controller.cancel()
+        delay(80L)
+
+        assertEquals(emptyList<String>(), saved)
+    }
 }

@@ -99,3 +99,33 @@
 - 清理 `mipmap-anydpi-v26`、删除未使用字符串和死代码属于删除/移动文件操作，按约束需用户明确同意后执行。
 - 发布迁移风险：真机此前安装的是 debug 签名 APK，新 release APK 使用独立 release 密钥，不能直接覆盖升级；为避免删除本地数据未执行卸载，需用户确认后续签名/升级策略。
 - 工具稳定性：多 Lint 任务并行时曾出现 Android Lint 自身 Kotlin FIR 分析崩溃；改用 `--no-parallel` 后 0 errors，后续 CI/交付验证建议串行运行 Lint。
+
+## QA 第六轮修复记录（2026-12-15，P0/P1 最小修复）
+
+| 优先级 | 项 | 修复 | 测试证据 |
+|---|---|---|---|
+| P0-4 | `onStop` 可在数据库健康状态未知时触发导出 | `requestMetadataExport()` 仅在 `databaseHealthy == true` 时导出；启动期导出走已确认完整性检查后的私有入口 | `AppMetadataExportGateTest` 先红后绿（先确认健康状态未知会写出备份，修复后不写） |
+| P0-3 | 恢复门禁只看视频数、失败无反馈、最新备份写入失败不回退、无可解码备份仍删库 | `RestoreGate` 改为任意用户内容为空；`MetadataRestorer` 遍历旧备份并跳过不安全/不支持 schema；`DatabaseRecoveryCoordinator` 先预检可解码备份；设置页/损坏库恢复屏显示 `NoBackup`/`Failure` | `RestoreGateIntegrationTest`、`MetadataRestorerTest`（新增 3 项）、`DatabaseRecoveryCoordinatorTest`、`RestoreFailureFeedbackTest` 先红后绿 |
+| P0-2 | SAF 批量导入预复制整个批次、失败静默跳过、缓存半成品残留 | `ImportSource` 改为按需 materialize；`ContentUriResolver` 只查询名称/大小并在单文件 IO 时复制；单文件失败记录到批量失败；`BatchImportCoordinator` 在每个文件（含重复确认后）完成时清理缓存；已知大小时复制前做空间检查 | `ContentUriResolverTest`（新增惰性/失败不残留）、`BatchImportCoordinatorTest`、`ImportChainIntegrationTest`、`RealBatchImportTest` 通过 |
+| P0-1 | 活跃视频库默认直接展示视频，未实现相簿视图优先 | 视频库路由初始进入相簿总览；“全部视频”置顶虚拟相簿，用户相簿按树形展示，点相簿进入内容列表，内容页可返回相簿总览；既有内容页相簿管理入口保留 | `AlbumFirstLibraryTest` 先红后绿；`AppLaunchTest`、`VideoLibraryScreenTest` 11 项回归通过 |
+| P1-1 | 元数据快照无读事务、导出无互斥、直接写最终文件 | `MetadataSnapshotFactory` 使用 Room 读事务；`App` 导出使用 `Mutex`；`MetadataExporter` 先写 `.tmp` 再改名 | `MetadataExporterTest`、`FullExportRestoreTest` 回归通过 |
+| P1-2 | 计划 UI 无法进入“进行中”状态 | 待办计划操作区增加“开始”，调用既有 `PlanStatus.DOING` | `PlanScreenTest#startButtonMovesTodoPlanToDoing` 先红后绿，`PlanScreenTest` 9 项通过 |
+| P1-3 | 缩略图全尺寸保存/解码；逐帧预览按 10 条目缓存可能占用大量内存 | 缩略图生成按最长边 320px 等比缩放；逐帧预览缓存改为 12MB 字节预算 | `ThumbnailGeneratorTest#generatedThumbnailIsBoundedTo320Pixels`、`FramePreviewCacheTest#cacheUsesByteBudgetRatherThanTenEntryCap` 先红后绿 |
+| P1-4 | 全局笔记并发保存产生多条；自动保存任务在弹窗退出后未取消 | `GlobalNoteDao.replaceForVideo()` 使用 `@Transaction` 原子替换；`GlobalNoteEditor` 离开组合时取消自动保存 | `GlobalNoteUseCaseTest#concurrentSavesLeaveSingleGlobalNote` 从 15 条重复先红后绿；`AutoSaveControllerTest` 增加取消用例 |
+| P1-5 | 视频/笔记搜索结果不可滚动 | 两个搜索页结果区改为 `LazyColumn`，使用带类型前缀的唯一 key | `VideoSearchScreenTest`、`NotesSearchScreenTest` 长结果滚动测试先红后绿（期间修复过一次 key 冲突并复跑通过） |
+| P1-6 | 恢复输入缺少路径/schema 校验 | `MetadataRestorer` 仅接受 schemaVersion 1..3 与安全 `storedName`（无路径分隔符/控制字符/`.`/`..`），不合法备份回退旧备份 | `MetadataRestorerTest` 两项新增用例先红后绿；帧率 NaN 消毒测试在 Room 绑定下通过 |
+| P1-7 | 启动协调器异常会使 App 永久停在“正在检查数据…” | 完整性/数据库读取失败返回不可用；孤儿扫描/导出辅助步骤失败不阻断主库启动 | `StartupCoordinatorTest` 两项新增用例先红后绿 |
+| P1-8 | 富文本后设颜色不覆盖先前颜色 | `RichTextHtml` 对同一字符取后设的颜色/字号 | `RichTextStylerTest#laterColorOverridesEarlierColorOnSameRange` 先红后绿，`RichTextHtmlTest` 回归通过 |
+
+**本轮最终验证**：JVM `134/134`、真机 instrumentation `177/177`、debug/release 编译与 Lint 通过（debug 0 errors/2 warnings、release 0 errors/3 warnings）。
+
+**仍未处理（已记录，未顺手扩大范围）**：
+
+- 搜索输入快速变化时，异步查询仍可能乱序覆盖最新结果；需要请求取消/序号保护。
+- 删除视频的 `DeleteVideoResult` 仍被 UI 忽略；`detailFrames` 未随删除清理，也未纳入孤儿扫描。
+- 整片循环/A-B 循环时时间轴气泡只显示一次；VFR/高帧率逐帧、关键帧吸附实际效果仍缺少真实规格验证。
+- 去重弹窗等待期间取消导入时，`pendingDuplicate`/`pendingDecision` 清理仍需补强。
+- Room Schema 仍缺少 `global_notes.videoId` 唯一索引、`albums.parentId` 自引用外键等约束；如要补需新增 v3→v4 迁移，不能直接改 schema。
+- `MetadataRestorer` 在最新备份格式合法但最终 DB 写入因 I/O 失败时已回退旧备份；仍存在“先删除损坏库再写入”的极端窗口，后续可评估临时库预恢复再切换。
+- 既有 Lint warnings/中文文案资源化/无障碍/暗色/死代码/删除类操作仍按你的删除约束等待确认。
+- 仍未补 Activity 级完整主链路 E2E、500MB/4K 真机端到端验收和 16 条手工正反例本轮复验；`AutoSaveControllerTest` 曾在并发 Gradle 运行中出现一次时序抖动，单独复跑及全量复跑均通过，继续记为测试稳定性观察项。

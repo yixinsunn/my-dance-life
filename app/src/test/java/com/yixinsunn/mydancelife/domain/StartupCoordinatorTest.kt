@@ -53,4 +53,33 @@ class StartupCoordinatorTest {
         assertEquals(1, scans)
         assertEquals(1, exports)
     }
+
+    @Test
+    fun databaseReadFailureReturnsUnhealthyInsteadOfStayingInCheckingState() = runBlocking {
+        val coordinator = StartupCoordinator(
+            integrityCheck = { true },
+            loadKnownVideos = { error("database read failed") },
+            scanOrphans = {},
+            exportIfNeeded = {}
+        )
+
+        assertFalse(coordinator.run())
+    }
+
+    @Test
+    fun orphanScanAndExportFailureDoNotBlockHealthyDatabase() = runBlocking {
+        var exportAttempts = 0
+        val coordinator = StartupCoordinator(
+            integrityCheck = { true },
+            loadKnownVideos = { setOf("a.mp4") },
+            scanOrphans = { error("scan failed") },
+            exportIfNeeded = {
+                exportAttempts++
+                error("export failed")
+            }
+        )
+
+        assertTrue(coordinator.run())
+        assertEquals(1, exportAttempts)
+    }
 }

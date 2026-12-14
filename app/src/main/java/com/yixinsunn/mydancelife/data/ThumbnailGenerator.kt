@@ -5,8 +5,11 @@ import android.graphics.Color
 import android.media.MediaMetadataRetriever
 import com.yixinsunn.mydancelife.domain.ThumbnailFramePolicy
 import java.io.File
+import kotlin.math.roundToInt
 
 object ThumbnailGenerator {
+
+    private const val MAX_DIMENSION = 320
 
     fun generate(videoFile: File, outputFile: File): Boolean {
         val retriever = MediaMetadataRetriever()
@@ -31,16 +34,27 @@ object ThumbnailGenerator {
             if (bitmap == null) return false
 
             outputFile.parentFile?.mkdirs()
+            val scaled = scaleToMaxDimension(bitmap)
+            if (scaled !== bitmap) bitmap.recycle()
             val written = outputFile.outputStream().use { output ->
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 85, output)
+                scaled.compress(Bitmap.CompressFormat.JPEG, 85, output)
             }
-            bitmap.recycle()
+            scaled.recycle()
             written
         } catch (_: Exception) {
             false
         } finally {
             retriever.release()
         }
+    }
+
+    private fun scaleToMaxDimension(bitmap: Bitmap): Bitmap {
+        val largest = maxOf(bitmap.width, bitmap.height)
+        if (largest <= MAX_DIMENSION) return bitmap
+        val scale = MAX_DIMENSION.toFloat() / largest
+        val width = maxOf(1, (bitmap.width * scale).roundToInt())
+        val height = maxOf(1, (bitmap.height * scale).roundToInt())
+        return Bitmap.createScaledBitmap(bitmap, width, height, true)
     }
 
     fun averageLuma(bitmap: Bitmap): Double {

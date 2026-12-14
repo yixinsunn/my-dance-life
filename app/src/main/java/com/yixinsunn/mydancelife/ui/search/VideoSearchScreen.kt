@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -52,42 +54,50 @@ fun VideoSearchScreen(
             return@Column
         }
 
-        if (result.matchedVideos.isNotEmpty()) {
-            Text("视频", style = MaterialTheme.typography.titleSmall)
-            result.matchedVideos.forEach { video ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onVideoClick(video.id) }
-                        .padding(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(video.originalName)
-                    Text(DurationFormatter.format(video.durationMs))
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .testTag("video-search-results"),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (result.matchedVideos.isNotEmpty()) {
+                item(key = "videos-header") {
+                    Text("视频", style = MaterialTheme.typography.titleSmall)
+                }
+                items(result.matchedVideos, key = { "video-${it.id}" }) { video ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onVideoClick(video.id) }
+                            .padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(video.originalName)
+                        Text(DurationFormatter.format(video.durationMs))
+                    }
                 }
             }
-        }
 
-        if (result.timelineNoteHits.isNotEmpty()) {
-            Text("时间轴笔记", style = MaterialTheme.typography.titleSmall)
-            result.timelineNoteHits.forEach { hit ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onTimelineHitClick(hit.videoId, hit.positionMs) }
-                        .padding(vertical = 8.dp)
-                ) {
-                    Text(
-                        text = "${videoNames[hit.videoId] ?: "视频 #${hit.videoId}"} · " +
-                            DurationFormatter.format(hit.positionMs)
-                    )
-                    Text(hit.content)
+            if (result.timelineNoteHits.isNotEmpty()) {
+                item(key = "timeline-header") {
+                    Text("时间轴笔记", style = MaterialTheme.typography.titleSmall)
+                }
+                items(result.timelineNoteHits, key = { "timeline-${it.id}" }) { hit ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onTimelineHitClick(hit.videoId, hit.positionMs) }
+                            .padding(vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = "${videoNames[hit.videoId] ?: "视频 #${hit.videoId}"} · " +
+                                DurationFormatter.format(hit.positionMs)
+                        )
+                        Text(hit.content)
+                    }
                 }
             }
-        }
-
-        if (result.matchedVideos.isEmpty() && result.timelineNoteHits.isEmpty()) {
-            Text("没有找到匹配内容")
         }
     }
 }

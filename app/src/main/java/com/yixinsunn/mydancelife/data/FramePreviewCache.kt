@@ -6,10 +6,10 @@ import android.util.LruCache
 
 object FramePreviewCache {
 
-    private const val MAX_ENTRIES = 10
+    private const val MAX_BYTES = 12 * 1024 * 1024
 
-    private val cache = object : LruCache<String, Bitmap>(MAX_ENTRIES) {
-        override fun sizeOf(key: String, value: Bitmap): Int = 1
+    private val cache = object : LruCache<String, Bitmap>(MAX_BYTES) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
     }
 
     fun get(videoPath: String, positionMs: Long): Bitmap? {

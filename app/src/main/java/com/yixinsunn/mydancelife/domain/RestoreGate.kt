@@ -17,13 +17,13 @@ object RestoreGate {
 
     fun evaluate(
         databaseHealthy: Boolean?,
-        videoCount: Int,
+        hasAnyContent: Boolean,
         hasBackup: Boolean
     ): RestoreAvailability = when {
         !hasBackup -> RestoreAvailability.Unavailable.NoBackup
         databaseHealthy == false -> RestoreAvailability.Available.DatabaseCorrupt
         databaseHealthy == null -> RestoreAvailability.Unavailable.Checking
-        videoCount == 0 -> RestoreAvailability.Available.DatabaseEmpty
+        !hasAnyContent -> RestoreAvailability.Available.DatabaseEmpty
         else -> RestoreAvailability.Unavailable.NormalState
     }
 }

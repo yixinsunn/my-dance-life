@@ -24,8 +24,11 @@ import com.yixinsunn.mydancelife.domain.Album
 import com.yixinsunn.mydancelife.domain.DeleteVideoUseCase
 import com.yixinsunn.mydancelife.domain.ImportSource
 import com.yixinsunn.mydancelife.domain.ImportUseCase
+import com.yixinsunn.mydancelife.domain.ImportFailureReason
+import com.yixinsunn.mydancelife.domain.ImportResult
 import com.yixinsunn.mydancelife.domain.QuarantineManager
 import com.yixinsunn.mydancelife.domain.RestoreGate
+import com.yixinsunn.mydancelife.domain.SpacePolicy
 import com.yixinsunn.mydancelife.domain.TimelineNoteUseCase
 import com.yixinsunn.mydancelife.domain.VideoListItem
 import com.yixinsunn.mydancelife.domain.Tag
@@ -91,6 +94,7 @@ private fun CorruptDatabaseRecoveryScreen(app: App) {
     val scope = rememberCoroutineScope()
     val backupDirectory = remember { File(app.filesDir, "backup") }
     val hasBackup = remember { backupDirectory.listFiles()?.isNotEmpty() == true }
+    var recoveryMessage by remember { mutableStateOf<String?>(null) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -102,7 +106,7 @@ private fun CorruptDatabaseRecoveryScreen(app: App) {
             RestoreAction(
                 availability = RestoreGate.evaluate(
                     databaseHealthy = false,
-                    videoCount = 0,
+                    hasAnyContent = false,
                     hasBackup = true
                 ),
                 onRestore = {
@@ -114,15 +118,26 @@ private fun CorruptDatabaseRecoveryScreen(app: App) {
                             openFreshDatabase = { app.database },
                             backupDirectory = backupDirectory
                         ).recover()
-                        if (result is RestoreResult.Success) {
-                            app.markDatabaseHealthy()
-                            app.requestMetadataExport()
+                        recoveryMessage = when (result) {
+                            is RestoreResult.Success -> {
+                                app.markDatabaseHealthy()
+                                app.requestMetadataExport()
+                                null
+                            }
+                            RestoreResult.NoBackup -> "没有可用的元数据备份"
+                            is RestoreResult.Failure -> result.reason
                         }
                     }
                 }
             )
         } else {
             Text("没有可用的元数据备份，无法恢复")
+        }
+        if (recoveryMessage != null) {
+            Text(
+                text = recoveryMessage!!,
+                color = MaterialTheme.colorScheme.error
+            )
         }
     }
 }
@@ -135,7 +150,7 @@ private fun VideoLibraryContent(app: App) {
     val allVideos by allVideosFlow.collectAsState(initial = emptyList())
     val albums by remember { app.database.albumDao().observeAll() }
         .collectAsState(initial = emptyList())
-    var selectedAlbumId by remember { mutableStateOf<Long?>(ALL_VIDEOS_ALBUM_ID) }
+    var selectedAlbumId by remember { mutableStateOf<Long?>(null) }
     val videosFlow = remember(selectedAlbumId) {
         when (val albumId = selectedAlbumId) {
             null -> flowOf(emptyList())
@@ -175,6 +190,10 @@ private fun VideoLibraryContent(app: App) {
     val videoSearchUseCase = remember { VideoSearchUseCase(app.database.videoSearchDao()) }
     val allTags by remember { app.database.tagDao().observeAll() }
         .collectAsState(initial = emptyList())
+    val freeNotes by remember { app.database.freeNoteDao().observeAll() }
+        .collectAsState(initial = emptyList())
+    val plans by remember { app.database.planDao().observeAll() }
+        .collectAsState(initial = emptyList())
 
     var batchState by remember { mutableStateOf<BatchUiState?>(null) }
     var pendingDelete by remember { mutableStateOf<VideoEntity?>(null) }
@@ -191,6 +210,7 @@ private fun VideoLibraryContent(app: App) {
     var pendingDuplicate by remember { mutableStateOf<ImportSource?>(null) }
     var pendingDecision by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
     var importJob by remember { mutableStateOf<Job?>(null) }
+    var restoreMessage by remember { mutableStateOf<String?>(null) }
 
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -201,11 +221,32 @@ private fun VideoLibraryContent(app: App) {
                 if (sources.isNotEmpty()) {
                     val coordinator = BatchImportCoordinator(
                         importOne = { source, allowDuplicate ->
-                            importUseCase.import(
-                                source = source.file,
-                                originalName = source.displayName,
-                                allowDuplicate = allowDuplicate
-                            )
+                            val declaredSize = source.declaredSizeBytes
+                            if (declaredSize != null && !SpacePolicy.canImport(
+                                    declaredSize,
+                                    StatFs(app.filesDir.path).availableBytes
+                                )
+                            ) {
+                                ImportResult.Failure(ImportFailureReason.INSUFFICIENT_SPACE)
+                            } else {
+                                val sourceFile = try {
+                                    withContext(Dispatchers.IO) { source.file }
+                                } catch (_: Throwable) {
+                                    null
+                                }
+                                if (sourceFile == null) {
+                                    ImportResult.Failure(
+                                        ImportFailureReason.COPY_FAILED,
+                                        "无法读取文件"
+                                    )
+                                } else {
+                                    importUseCase.import(
+                                        source = sourceFile,
+                                        originalName = source.displayName,
+                                        allowDuplicate = allowDuplicate
+                                    )
+                                }
+                            }
                         },
                         duplicateDecision = { source ->
                             val decision = CompletableDeferred<Boolean>()
@@ -215,6 +256,9 @@ private fun VideoLibraryContent(app: App) {
                                 pendingDuplicate = null
                                 pendingDecision = null
                             }
+                        },
+                        onItemFinished = { source ->
+                            resolver.cleanup(listOf(source))
                         }
                     )
                     try {
@@ -400,7 +444,11 @@ private fun VideoLibraryContent(app: App) {
             quarantineCount = QuarantineManager.list(quarantineDirectory).size,
             restoreAvailability = RestoreGate.evaluate(
                 databaseHealthy = databaseHealthy,
-                videoCount = allVideos.size,
+                hasAnyContent = allVideos.isNotEmpty() ||
+                    albums.isNotEmpty() ||
+                    allTags.isNotEmpty() ||
+                    freeNotes.isNotEmpty() ||
+                    plans.isNotEmpty(),
                 hasBackup = backupDirectory.listFiles()?.isNotEmpty() == true
             ),
             onOpenQuarantine = {
@@ -411,15 +459,23 @@ private fun VideoLibraryContent(app: App) {
             onOpenTagManagement = { showTagManagement = true },
             onRestoreMetadata = {
                 scope.launch {
-                    MetadataRestorer.restore(
+                    val result = MetadataRestorer.restore(
                         backupDirectory = backupDirectory,
                         store = RoomRestoreVideoStore(app.database)
                     )
-                    app.markDatabaseHealthy()
-                    app.requestMetadataExport()
+                    restoreMessage = when (result) {
+                        is RestoreResult.Success -> {
+                            app.markDatabaseHealthy()
+                            app.requestMetadataExport()
+                            null
+                        }
+                        RestoreResult.NoBackup -> "没有可用的元数据备份"
+                        is RestoreResult.Failure -> result.reason
+                    }
                 }
             },
-            onBack = { showSettings = false }
+            onBack = { showSettings = false },
+            restoreMessage = restoreMessage
         )
     } else if (showQuarantine) {
         QuarantineScreen(
@@ -460,7 +516,7 @@ private fun VideoLibraryContent(app: App) {
                 pendingDelete = allVideos.find { it.id == videoId }
             },
             onOpenSettings = { showSettings = true },
-            title = "视频库",
+            albumOverview = selectedAlbumId == null,
             albums = albums.map { Album(it.id, it.name, it.parentId, it.sortOrder) },
             selectedAlbumId = selectedAlbumId,
             onAlbumSelected = { albumId -> selectedAlbumId = albumId },
@@ -473,13 +529,23 @@ private fun VideoLibraryContent(app: App) {
             onDeleteAlbum = { id, recursive ->
                 scope.launch {
                     albumUseCase.delete(id, recursive)
-                    if (selectedAlbumId == id) selectedAlbumId = ALL_VIDEOS_ALBUM_ID
+                    if (selectedAlbumId == id) selectedAlbumId = null
                 }
             },
             onSearch = {
                 searchQuery = ""
                 searchResult = null
                 showSearch = true
+            },
+            onBack = if (selectedAlbumId == null) {
+                null
+            } else {
+                { selectedAlbumId = null }
+            },
+            title = when (selectedAlbumId) {
+                null -> "视频库"
+                ALL_VIDEOS_ALBUM_ID -> "全部视频"
+                else -> albums.find { it.id == selectedAlbumId }?.name ?: "相簿"
             }
         )
     }

@@ -17,10 +17,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class App : Application() {
 
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val exportMutex = Mutex()
 
     val database by lazy { DatabaseFactory.create(this) }
 
@@ -51,7 +54,7 @@ class App : Application() {
                             System.currentTimeMillis()
                         )
                     ) {
-                        requestMetadataExport()
+                        launchMetadataExport()
                     }
                 }
             ).run()
@@ -60,13 +63,19 @@ class App : Application() {
     }
 
     fun requestMetadataExport() {
-        if (databaseHealthy.value == false) return
+        if (databaseHealthy.value != true) return
+        launchMetadataExport()
+    }
+
+    private fun launchMetadataExport() {
         applicationScope.launch {
-            val snapshot = MetadataSnapshotFactory.build(
-                database = database,
-                exportedAt = System.currentTimeMillis()
-            )
-            MetadataExporter.export(snapshot, File(filesDir, "backup"))
+            exportMutex.withLock {
+                val snapshot = MetadataSnapshotFactory.build(
+                    database = database,
+                    exportedAt = System.currentTimeMillis()
+                )
+                MetadataExporter.export(snapshot, File(filesDir, "backup"))
+            }
         }
     }
 

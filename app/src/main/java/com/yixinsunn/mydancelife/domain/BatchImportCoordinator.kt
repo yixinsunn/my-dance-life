@@ -6,14 +6,19 @@ import kotlinx.coroutines.flow.map
 class BatchImportCoordinator(
     private val importOne: suspend (ImportSource, Boolean) -> ImportResult,
     private val duplicateDecision: suspend (ImportSource) -> Boolean,
-    private val batchImportUseCase: BatchImportUseCase = BatchImportUseCase()
+    private val batchImportUseCase: BatchImportUseCase = BatchImportUseCase(),
+    private val onItemFinished: suspend (ImportSource) -> Unit = {}
 ) {
 
     fun run(sources: List<ImportSource>): Flow<BatchUiState> =
         batchImportUseCase.run(
             sources.map { source ->
                 BatchItem(displayName = source.displayName) {
-                    resolveOutcome(source)
+                    try {
+                        resolveOutcome(source)
+                    } finally {
+                        onItemFinished(source)
+                    }
                 }
             }
         ).map { progress ->

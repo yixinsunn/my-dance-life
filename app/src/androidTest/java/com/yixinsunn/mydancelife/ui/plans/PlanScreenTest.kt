@@ -96,6 +96,26 @@ class PlanScreenTest {
     }
 
     @Test
+    fun startButtonMovesTodoPlanToDoing() {
+        var changedStatus: PlanStatus? = null
+        composeRule.setContent {
+            PlanScreen(
+                plans = listOf(planA),
+                onCreate = {},
+                onPriorityChange = { _, _ -> },
+                onStatusChange = { _, status -> changedStatus = status },
+                onReorder = {},
+                onDelete = {},
+                onUpdate = { _, _, _ -> }
+            )
+        }
+
+        composeRule.onNodeWithText("开始").performClick()
+
+        assertEquals(PlanStatus.DOING, changedStatus)
+    }
+
+    @Test
     fun draggingHandleUpReportsReorderedIds() {
         var reordered: List<Long>? = null
         composeRule.setContent {

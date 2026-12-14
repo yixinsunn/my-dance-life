@@ -55,7 +55,8 @@ fun VideoLibraryScreen(
     onCreateAlbum: (String, Long?) -> Unit = { _, _ -> },
     onRenameAlbum: (Long, String) -> Unit = { _, _ -> },
     onDeleteAlbum: (Long, Boolean) -> Unit = { _, _ -> },
-    onSearch: () -> Unit = {}
+    onSearch: () -> Unit = {},
+    albumOverview: Boolean = false
 ) {
     var showCreateAlbum by remember { mutableStateOf(false) }
     var showAlbumManager by remember { mutableStateOf(false) }
@@ -83,26 +84,47 @@ fun VideoLibraryScreen(
                     .clickable(onClick = onSearch)
             )
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(onClick = { onAlbumSelected(-1L) }) {
-                Text("全部视频", color = MaterialTheme.colorScheme.primary)
-            }
-            AlbumTreeFlattener.flatten(albums).forEach { row ->
-                TextButton(onClick = { onAlbumSelected(row.album.id) }) {
-                    Text("　".repeat(row.depth) + row.album.name)
+        if (albumOverview) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "相簿",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { showCreateAlbum = true }) {
+                    Text("新建相簿")
+                }
+                TextButton(onClick = { showAlbumManager = true }) {
+                    Text("管理相簿")
                 }
             }
-            TextButton(onClick = { showCreateAlbum = true }) {
-                Text("新建相簿")
-            }
-            TextButton(onClick = { showAlbumManager = true }) {
-                Text("管理相簿")
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = { onAlbumSelected(-1L) }) {
+                    Text("全部视频", color = MaterialTheme.colorScheme.primary)
+                }
+                AlbumTreeFlattener.flatten(albums).forEach { row ->
+                    TextButton(onClick = { onAlbumSelected(row.album.id) }) {
+                        Text("　".repeat(row.depth) + row.album.name)
+                    }
+                }
+                TextButton(onClick = { showCreateAlbum = true }) {
+                    Text("新建相簿")
+                }
+                TextButton(onClick = { showAlbumManager = true }) {
+                    Text("管理相簿")
+                }
             }
         }
         Row(
@@ -126,7 +148,38 @@ fun VideoLibraryScreen(
                 Text("导入")
             }
         }
-        if (items.isEmpty()) {
+        if (albumOverview) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                item(key = "all-videos") {
+                    Text(
+                        text = "全部视频",
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onAlbumSelected(-1L) }
+                            .padding(vertical = 12.dp)
+                    )
+                }
+                items(AlbumTreeFlattener.flatten(albums), key = { it.album.id }) { row ->
+                    Text(
+                        text = row.album.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onAlbumSelected(row.album.id) }
+                            .padding(
+                                start = 16.dp + (row.depth * 16).dp,
+                                top = 12.dp,
+                                bottom = 12.dp
+                            )
+                    )
+                }
+            }
+        } else if (items.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center

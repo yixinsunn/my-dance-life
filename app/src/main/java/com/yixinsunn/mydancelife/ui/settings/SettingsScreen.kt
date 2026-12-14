@@ -21,7 +21,8 @@ fun SettingsScreen(
     onOpenQuarantine: () -> Unit,
     onOpenTagManagement: () -> Unit = {},
     onRestoreMetadata: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    restoreMessage: String? = null
 ) {
     Column(
         modifier = Modifier
@@ -43,5 +44,11 @@ fun SettingsScreen(
             availability = restoreAvailability,
             onRestore = onRestoreMetadata
         )
+        if (restoreMessage != null) {
+            Text(
+                text = restoreMessage,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
     }
 }

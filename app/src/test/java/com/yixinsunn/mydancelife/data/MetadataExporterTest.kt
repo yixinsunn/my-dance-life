@@ -40,6 +40,7 @@ class MetadataExporterTest {
         assertEquals(1, parsed.videos.size)
         assertEquals("battle.mp4", parsed.videos.first().originalName)
         assertTrue(parsed.schemaVersion >= 1)
+        assertTrue(backupDirectory.listFiles()?.none { it.name.endsWith(".tmp") } == true)
     }
 
     @Test

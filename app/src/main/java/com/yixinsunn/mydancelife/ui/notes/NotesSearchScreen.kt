@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -55,7 +57,14 @@ fun NotesSearchScreen(
             Text("没有找到匹配内容")
             return@Column
         }
-        results.forEach { note ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .testTag("notes-search-results"),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            items(results, key = { "note-${it.id}" }) { note ->
                 Text(
                     text = note.model.text,
                     modifier = Modifier
@@ -64,17 +73,20 @@ fun NotesSearchScreen(
                         .padding(vertical = 8.dp)
                 )
             }
-        if (planResults.isNotEmpty()) {
-            Text("练习计划", style = MaterialTheme.typography.titleSmall)
-            planResults.forEach { plan ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onPlanClick(plan.id) }
-                        .padding(vertical = 8.dp)
-                ) {
-                    Text(plan.title)
-                    Text("${plan.priority.label} · ${plan.status.label}")
+            if (planResults.isNotEmpty()) {
+                item(key = "plans-header") {
+                    Text("练习计划", style = MaterialTheme.typography.titleSmall)
+                }
+                items(planResults, key = { "plan-${it.id}" }) { plan ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onPlanClick(plan.id) }
+                            .padding(vertical = 8.dp)
+                    ) {
+                        Text(plan.title)
+                        Text("${plan.priority.label} · ${plan.status.label}")
+                    }
                 }
             }
         }

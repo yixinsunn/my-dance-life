@@ -85,4 +85,28 @@ class RestoreSanitizationTest {
         assertEquals(0.0, plan.sortOrder, 0.0)
         assertNull(plan.completedAt)
     }
+
+    @Test
+    fun invalidFrameRateIsClearedDuringRestore() = runBlocking {
+        val snapshot = MetadataSnapshot(
+            schemaVersion = 3,
+            exportedAt = 1_000L,
+            videos = listOf(
+                VideoExport(
+                    id = 1,
+                    storedName = "s.mp4",
+                    originalName = "v.mp4",
+                    durationMs = 39_000,
+                    sizeBytes = 1024,
+                    takenAt = 1,
+                    importedAt = 1,
+                    frameRate = Double.NaN
+                )
+            )
+        )
+
+        RoomRestoreVideoStore(database).restoreFull(snapshot)
+
+        assertNull(database.videoDao().getById(1)?.frameRate)
+    }
 }

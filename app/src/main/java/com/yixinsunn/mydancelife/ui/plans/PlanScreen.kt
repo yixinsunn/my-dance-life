@@ -131,6 +131,13 @@ fun PlanScreen(
                         ) {
                             Text("优先级")
                         }
+                        if (plan.status == PlanStatus.TODO) {
+                            TextButton(onClick = {
+                                onStatusChange(plan.id, PlanStatus.DOING)
+                            }) {
+                                Text("开始")
+                            }
+                        }
                         TextButton(
                             onClick = {
                                 val next = if (plan.status == PlanStatus.DONE) {

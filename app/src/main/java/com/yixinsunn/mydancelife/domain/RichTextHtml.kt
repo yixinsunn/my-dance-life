@@ -123,8 +123,9 @@ object RichTextHtml {
     private fun renderRun(text: String, activeStyles: Set<StyleKey>): String {
         if (activeStyles.isEmpty()) return escape(text)
         val bold = activeStyles.any { it.bold }
-        val size = activeStyles.firstNotNullOfOrNull { it.size }
-        val color = activeStyles.firstNotNullOfOrNull { it.color }
+        val orderedStyles = activeStyles.toList()
+        val size = orderedStyles.lastOrNull { it.size != null }?.size
+        val color = orderedStyles.lastOrNull { it.color != null }?.color
 
         var rendered = escape(text)
         if (bold) rendered = "<b>$rendered</b>"

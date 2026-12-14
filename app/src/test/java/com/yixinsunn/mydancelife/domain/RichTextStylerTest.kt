@@ -44,4 +44,19 @@ class RichTextStylerTest {
         assertTrue(html.contains("data-color=\"#FF0000\""))
         assertEquals("这里音乐性炸", RichTextHtml.fromHtml(html).text)
     }
+
+    @Test
+    fun laterColorOverridesEarlierColorOnSameRange() {
+        val styled = RichTextStyler.applyColor(
+            RichTextStyler.applyColor(base, 2, 6, "#FF0000"),
+            2,
+            6,
+            "#0066FF"
+        )
+
+        val html = RichTextHtml.toHtml(styled)
+
+        assertTrue(html.contains("data-color=\"#0066FF\""))
+        assertTrue(!html.contains("data-color=\"#FF0000\""))
+    }
 }

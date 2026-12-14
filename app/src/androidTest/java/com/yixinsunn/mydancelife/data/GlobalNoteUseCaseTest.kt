@@ -7,6 +7,9 @@ import com.yixinsunn.mydancelife.domain.GlobalNoteUseCase
 import com.yixinsunn.mydancelife.domain.RichTextModel
 import com.yixinsunn.mydancelife.domain.RichTextSize
 import com.yixinsunn.mydancelife.domain.RichTextSpan
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -70,6 +73,28 @@ class GlobalNoteUseCaseTest {
         useCase.save(videoId = 1, model = RichTextModel("x".repeat(10_001), emptyList()))
 
         assertNull(database.globalNoteDao().getForVideo(1))
+    }
+
+    @Test
+    fun concurrentSavesLeaveSingleGlobalNote() = runBlocking {
+        database.videoDao().insert(sampleVideo())
+        val useCase = GlobalNoteUseCase(dao = database.globalNoteDao())
+
+        coroutineScope {
+            repeat(20) { index ->
+                launch(Dispatchers.Default) {
+                    useCase.save(1, RichTextModel("note-$index", emptyList()))
+                }
+            }
+        }
+
+        val count = database.openHelper.writableDatabase
+            .query("SELECT COUNT(*) FROM global_notes WHERE videoId = 1")
+            .use { cursor ->
+                cursor.moveToFirst()
+                cursor.getInt(0)
+            }
+        assertEquals(1, count)
     }
 
     private fun sampleVideo() = VideoEntity(

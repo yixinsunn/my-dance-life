@@ -13,6 +13,9 @@ class DatabaseRecoveryCoordinator(
 ) {
 
     suspend fun recover(): RestoreResult {
+        if (!MetadataRestorer.hasUsableBackup(backupDirectory)) {
+            return RestoreResult.NoBackup
+        }
         deleteCorruptDatabase()
         return MetadataRestorer.restore(
             backupDirectory = backupDirectory,

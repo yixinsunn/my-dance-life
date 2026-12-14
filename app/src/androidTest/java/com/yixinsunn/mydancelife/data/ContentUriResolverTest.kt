@@ -26,9 +26,11 @@ class ContentUriResolverTest {
             "com.yixinsunn.mydancelife.debug.fileprovider",
             source
         )
+        val before = importCacheFiles(context)
 
         val resolved = ContentUriResolver(context).resolve(listOf(uri))
 
+        assertEquals(before, importCacheFiles(context))
         assertEquals(1, resolved.size)
         assertEquals("picked-video.mp4", resolved.first().displayName)
         assertEquals(2048L, resolved.first().file.length())
@@ -36,13 +38,27 @@ class ContentUriResolverTest {
     }
 
     @Test
-    fun skipsInvalidUriWithoutFailingWholeBatch() = runBlocking {
+    fun invalidUriDoesNotFailReadableSiblingOrLeaveCacheFile() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
+        val source = File(context.cacheDir, "sibling-video.mp4").apply {
+            writeBytes(ByteArray(2048) { it.toByte() })
+        }
+        val validUri = FileProvider.getUriForFile(
+            context,
+            "com.yixinsunn.mydancelife.debug.fileprovider",
+            source
+        )
         val missing = android.net.Uri.parse("content://invalid/missing")
+        val before = importCacheFiles(context)
+        val resolver = ContentUriResolver(context)
 
-        val resolved = ContentUriResolver(context).resolve(listOf(missing))
+        val resolved = resolver.resolve(listOf(missing, validUri))
 
-        assertTrue(resolved.isEmpty())
+        assertEquals(2, resolved.size)
+        assertTrue(runCatching { resolved.first().file }.isFailure)
+        assertEquals(2048L, resolved.last().file.length())
+        assertEquals(1, resolver.cleanup(resolved))
+        assertEquals(before, importCacheFiles(context))
     }
 
     @Test
@@ -83,4 +99,11 @@ class ContentUriResolverTest {
         assertEquals(1, resolved.size)
         assertEquals("bin", resolved.first().file.extension)
     }
+
+    private fun importCacheFiles(context: Context): Set<String> =
+        context.cacheDir.listFiles()
+            ?.filter { it.name.startsWith("import-") }
+            ?.map { it.name }
+            ?.toSet()
+            .orEmpty()
 }

@@ -1,10 +1,12 @@
 package com.yixinsunn.mydancelife.ui.search
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import com.yixinsunn.mydancelife.data.TimelineNoteEntity
 import com.yixinsunn.mydancelife.data.VideoEntity
@@ -102,5 +104,31 @@ class VideoSearchScreenTest {
         composeRule.onNodeWithTag("video-search-input").performTextInput("音乐性")
 
         assertTrue(query == "音乐性")
+    }
+
+    @Test
+    fun longResultListCanScrollToLastVideo() {
+        val many = (1..30).map { index ->
+            battle.copy(
+                id = index.toLong(),
+                storedName = "stored-$index.mp4",
+                originalName = "video-$index.mp4"
+            )
+        }
+        composeRule.setContent {
+            VideoSearchScreen(
+                query = "视频",
+                onQueryChange = {},
+                result = VideoSearchResult(many, emptyList()),
+                videoNames = many.associate { it.id to it.originalName },
+                onVideoClick = {},
+                onTimelineHitClick = { _, _ -> },
+                onBack = {}
+            )
+        }
+
+        composeRule.onNodeWithTag("video-search-results")
+            .performScrollToNode(hasText("video-30.mp4"))
+        composeRule.onNodeWithText("video-30.mp4").assertIsDisplayed()
     }
 }

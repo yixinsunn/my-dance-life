@@ -7,35 +7,35 @@ class RestoreGateTest {
 
     @Test
     fun availableWhenDatabaseIsCorrupt() {
-        val gate = RestoreGate.evaluate(databaseHealthy = false, videoCount = 0, hasBackup = true)
+        val gate = RestoreGate.evaluate(databaseHealthy = false, hasAnyContent = false, hasBackup = true)
 
         assertEquals(RestoreAvailability.Available.DatabaseCorrupt, gate)
     }
 
     @Test
     fun availableWhenDatabaseIsEmptyAndBackupExists() {
-        val gate = RestoreGate.evaluate(databaseHealthy = true, videoCount = 0, hasBackup = true)
+        val gate = RestoreGate.evaluate(databaseHealthy = true, hasAnyContent = false, hasBackup = true)
 
         assertEquals(RestoreAvailability.Available.DatabaseEmpty, gate)
     }
 
     @Test
-    fun unavailableWhenDatabaseHasVideos() {
-        val gate = RestoreGate.evaluate(databaseHealthy = true, videoCount = 3, hasBackup = true)
+    fun unavailableWhenDatabaseHasAnyContent() {
+        val gate = RestoreGate.evaluate(databaseHealthy = true, hasAnyContent = true, hasBackup = true)
 
         assertEquals(RestoreAvailability.Unavailable.NormalState, gate)
     }
 
     @Test
     fun unavailableWhenDatabaseIsEmptyButNoBackupExists() {
-        val gate = RestoreGate.evaluate(databaseHealthy = true, videoCount = 0, hasBackup = false)
+        val gate = RestoreGate.evaluate(databaseHealthy = true, hasAnyContent = false, hasBackup = false)
 
         assertEquals(RestoreAvailability.Unavailable.NoBackup, gate)
     }
 
     @Test
     fun unavailableWhileIntegrityIsStillUnknown() {
-        val gate = RestoreGate.evaluate(databaseHealthy = null, videoCount = 0, hasBackup = true)
+        val gate = RestoreGate.evaluate(databaseHealthy = null, hasAnyContent = false, hasBackup = true)
 
         assertEquals(RestoreAvailability.Unavailable.Checking, gate)
     }

@@ -1,10 +1,12 @@
 package com.yixinsunn.mydancelife.ui.notes
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import com.yixinsunn.mydancelife.domain.FreeNote
 import com.yixinsunn.mydancelife.domain.Plan
@@ -88,5 +90,29 @@ class NotesSearchScreenTest {
         composeRule.onNodeWithText("每天 30 分钟律动").performClick()
 
         assertEquals(9L, clickedPlanId)
+    }
+
+    @Test
+    fun longSearchResultsCanScrollToLastNote() {
+        val notes = (1..30).map { index ->
+            FreeNote(
+                id = index.toLong(),
+                model = RichTextModel("note-$index", emptyList()),
+                updatedAt = index.toLong()
+            )
+        }
+        composeRule.setContent {
+            NotesSearchScreen(
+                query = "note",
+                onQueryChange = {},
+                results = notes,
+                onNoteClick = {},
+                onBack = {}
+            )
+        }
+
+        composeRule.onNodeWithTag("notes-search-results")
+            .performScrollToNode(hasText("note-30"))
+        composeRule.onNodeWithText("note-30").assertIsDisplayed()
     }
 }

@@ -73,6 +73,35 @@ class BatchImportCoordinatorTest {
         assertEquals("格式不支持", finalState.failures.first().reason)
     }
 
+    @Test
+    fun onItemFinishedRunsOnlyAfterDuplicateDecisionAndConfirmedImport() = runBlocking {
+        val events = mutableListOf<String>()
+        val coordinator = BatchImportCoordinator(
+            importOne = { _, allowDuplicate ->
+                if (allowDuplicate) {
+                    events += "confirmed-import"
+                    ImportResult.Success(videoId = 1, storedName = "stored.mp4")
+                } else {
+                    events += "first-import"
+                    ImportResult.Duplicate(existingCount = 1)
+                }
+            },
+            duplicateDecision = {
+                events += "duplicate-decision"
+                true
+            },
+            onItemFinished = { events += "finished" }
+        )
+
+        val finalState = coordinator.run(listOf(source("dup.mp4"))).toList().last()
+
+        assertEquals(1, finalState.successCount)
+        assertEquals(
+            listOf("first-import", "duplicate-decision", "confirmed-import", "finished"),
+            events
+        )
+    }
+
     private fun coordinator(
         importOne: suspend (ImportSource, Boolean) -> ImportResult,
         duplicateDecision: suspend (ImportSource) -> Boolean

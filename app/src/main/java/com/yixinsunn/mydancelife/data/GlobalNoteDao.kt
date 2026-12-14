@@ -3,6 +3,7 @@ package com.yixinsunn.mydancelife.data
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -25,4 +26,10 @@ interface GlobalNoteDao {
 
     @Insert
     suspend fun insertAll(notes: List<GlobalNoteEntity>)
+
+    @Transaction
+    suspend fun replaceForVideo(note: GlobalNoteEntity) {
+        deleteForVideo(note.videoId)
+        insert(note)
+    }
 }

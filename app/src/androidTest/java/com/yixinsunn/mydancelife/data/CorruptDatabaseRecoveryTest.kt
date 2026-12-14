@@ -48,7 +48,7 @@ class CorruptDatabaseRecoveryTest {
         assertFalse(IntegrityChecker.check(corruptFile))
         assertEquals(
             RestoreAvailability.Available.DatabaseCorrupt,
-            RestoreGate.evaluate(databaseHealthy = false, videoCount = 0, hasBackup = true)
+            RestoreGate.evaluate(databaseHealthy = false, hasAnyContent = false, hasBackup = true)
         )
 
         val freshDbName = "recovery-fresh.db"
