@@ -27,4 +27,10 @@ interface VideoDao {
 
     @Query("UPDATE videos SET thumbPath = :thumbPath WHERE id = :id")
     suspend fun updateThumbPath(id: Long, thumbPath: String)
+
+    @Query("DELETE FROM videos")
+    suspend fun deleteAll()
+
+    @Insert
+    suspend fun insertAll(videos: List<VideoEntity>)
 }

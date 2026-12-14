@@ -10,7 +10,12 @@ data class VideoExport(
     val durationMs: Long,
     val sizeBytes: Long,
     val takenAt: Long,
-    val importedAt: Long
+    val importedAt: Long,
+    val mimeType: String = "",
+    val codec: String = "",
+    val frameRate: Double? = null,
+    val frameRateMode: String = "UNKNOWN",
+    val thumbPath: String? = null
 )
 
 @Serializable

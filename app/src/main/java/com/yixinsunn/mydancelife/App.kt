@@ -58,7 +58,12 @@ class App : Application() {
                         durationMs = video.durationMs,
                         sizeBytes = video.sizeBytes,
                         takenAt = video.takenAt,
-                        importedAt = video.importedAt
+                        importedAt = video.importedAt,
+                        mimeType = video.mimeType,
+                        codec = video.codec,
+                        frameRate = video.frameRate,
+                        frameRateMode = video.frameRateMode,
+                        thumbPath = video.thumbPath
                     )
                 }
             )
