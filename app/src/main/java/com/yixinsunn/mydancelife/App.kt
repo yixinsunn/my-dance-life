@@ -3,6 +3,9 @@ package com.yixinsunn.mydancelife
 import android.app.Application
 import com.yixinsunn.mydancelife.data.DatabaseFactory
 import com.yixinsunn.mydancelife.data.IntegrityChecker
+import com.yixinsunn.mydancelife.data.MetadataExporter
+import com.yixinsunn.mydancelife.data.MetadataSnapshot
+import com.yixinsunn.mydancelife.data.VideoExport
 import com.yixinsunn.mydancelife.domain.OrphanScanner
 import com.yixinsunn.mydancelife.util.CrashLogger
 import java.io.File
@@ -35,6 +38,28 @@ class App : Application() {
                 knownVideoNames = knownVideos,
                 quarantineDirectory = File(filesDir, "quarantine")
             )
+            requestMetadataExport()
+        }
+    }
+
+    fun requestMetadataExport() {
+        applicationScope.launch {
+            val snapshot = MetadataSnapshot(
+                schemaVersion = 1,
+                exportedAt = System.currentTimeMillis(),
+                videos = database.videoDao().getAll().map { video ->
+                    VideoExport(
+                        id = video.id,
+                        storedName = video.storedName,
+                        originalName = video.originalName,
+                        durationMs = video.durationMs,
+                        sizeBytes = video.sizeBytes,
+                        takenAt = video.takenAt,
+                        importedAt = video.importedAt
+                    )
+                }
+            )
+            MetadataExporter.export(snapshot, File(filesDir, "backup"))
         }
     }
 }
