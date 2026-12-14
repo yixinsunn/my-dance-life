@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -338,6 +339,33 @@ class PlayerScreenTest {
         composeRule.onNodeWithText("删除").performClick()
 
         assertTrue(deleteReported)
+    }
+
+    @Test
+    fun noteDialogCapturesPositionAndContent() {
+        val videoFile = copySampleVideo()
+        var savedPosition = -1L
+        var savedContent = ""
+        composeRule.setContent {
+            PlayerScreen(
+                videoPath = videoFile.absolutePath,
+                onBack = {},
+                onCreateNote = { position, content ->
+                    savedPosition = position
+                    savedContent = content
+                }
+            )
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("播放").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithText("打笔记").performClick()
+        composeRule.onNodeWithTag("note-input").performTextInput("这里没接住")
+        composeRule.onNodeWithText("保存").performClick()
+
+        assertEquals("这里没接住", savedContent)
+        assertTrue(savedPosition >= 0L)
     }
 
     private fun positionMs(): Long =

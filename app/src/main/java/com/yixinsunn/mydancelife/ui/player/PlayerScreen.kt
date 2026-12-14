@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -74,7 +76,8 @@ fun PlayerScreen(
     frameRate: Double? = null,
     frameRateMode: String? = null,
     timelineNotes: List<TimelineNote> = emptyList(),
-    onDelete: (() -> Unit)? = null
+    onDelete: (() -> Unit)? = null,
+    onCreateNote: ((positionMs: Long, content: String) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val player = remember(videoPath) {
@@ -94,6 +97,9 @@ fun PlayerScreen(
     val shownNoteIds = remember { mutableSetOf<Long>() }
     var bubbleQueue by remember { mutableStateOf<List<TimelineNote>>(emptyList()) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showNoteDialog by remember { mutableStateOf(false) }
+    var noteDraft by remember { mutableStateOf("") }
+    var notePositionMs by remember { mutableLongStateOf(0L) }
     var loopEnabled by remember { mutableStateOf(false) }
     var snapAToKeyframe by remember { mutableStateOf(false) }
     var aPositionMs by remember { mutableStateOf<Long?>(null) }
@@ -417,6 +423,18 @@ fun PlayerScreen(
                         Text("删除视频")
                     }
                 }
+                if (onCreateNote != null) {
+                    TextButton(
+                        onClick = {
+                            player.pause()
+                            notePositionMs = player.currentPosition
+                            noteDraft = ""
+                            showNoteDialog = true
+                        }
+                    ) {
+                        Text("打笔记")
+                    }
+                }
             }
         }
     }
@@ -430,6 +448,35 @@ fun PlayerScreen(
                 onDelete?.invoke()
             },
             onCancel = { showDeleteConfirm = false }
+        )
+    }
+
+    if (showNoteDialog) {
+        AlertDialog(
+            onDismissRequest = { showNoteDialog = false },
+            title = { Text("打笔记") },
+            text = {
+                OutlinedTextField(
+                    value = noteDraft,
+                    onValueChange = { noteDraft = it },
+                    label = { Text("笔记内容") },
+                    modifier = Modifier.testTag("note-input")
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = noteDraft.isNotBlank(),
+                    onClick = {
+                        onCreateNote?.invoke(notePositionMs, noteDraft)
+                        showNoteDialog = false
+                    }
+                ) {
+                    Text("保存")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNoteDialog = false }) { Text("取消") }
+            }
         )
     }
 }

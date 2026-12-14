@@ -16,6 +16,7 @@ import com.yixinsunn.mydancelife.data.ContentUriResolver
 import com.yixinsunn.mydancelife.data.RoomImportVideoStore
 import com.yixinsunn.mydancelife.data.RoomRestoreVideoStore
 import com.yixinsunn.mydancelife.data.MetadataRestorer
+import com.yixinsunn.mydancelife.data.RoomTimelineNoteRepository
 import com.yixinsunn.mydancelife.domain.BatchImportCoordinator
 import com.yixinsunn.mydancelife.domain.BatchUiState
 import com.yixinsunn.mydancelife.domain.DeleteVideoUseCase
@@ -23,6 +24,7 @@ import com.yixinsunn.mydancelife.domain.ImportSource
 import com.yixinsunn.mydancelife.domain.ImportUseCase
 import com.yixinsunn.mydancelife.domain.QuarantineManager
 import com.yixinsunn.mydancelife.domain.RestoreGate
+import com.yixinsunn.mydancelife.domain.TimelineNoteUseCase
 import com.yixinsunn.mydancelife.domain.VideoListItem
 import com.yixinsunn.mydancelife.data.VideoEntity
 import com.yixinsunn.mydancelife.ui.import.BatchImportScreen
@@ -33,6 +35,7 @@ import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.flowOf
 
 @Composable
 fun VideoLibraryRoute() {
@@ -57,6 +60,12 @@ fun VideoLibraryRoute() {
             videoFile = { video -> File(File(app.filesDir, "videos"), video.storedName) },
             quarantineDirectory = File(app.filesDir, "quarantine")
         )
+    }
+    val timelineNoteRepository = remember {
+        RoomTimelineNoteRepository(app.database.timelineNoteDao())
+    }
+    val timelineNoteUseCase = remember {
+        TimelineNoteUseCase(app.database.timelineNoteDao())
     }
 
     var batchState by remember { mutableStateOf<BatchUiState?>(null) }
@@ -109,6 +118,9 @@ fun VideoLibraryRoute() {
     val currentBatchState = batchState
     val currentPlayingVideo = playingVideo
     if (currentPlayingVideo != null) {
+        val timelineNotes by remember(currentPlayingVideo.id) {
+            timelineNoteRepository.observe(currentPlayingVideo.id)
+        }.collectAsState(initial = emptyList())
         PlayerScreen(
             videoPath = File(
                 File(app.filesDir, "videos"),
@@ -117,6 +129,16 @@ fun VideoLibraryRoute() {
             onBack = { playingVideo = null },
             frameRate = currentPlayingVideo.frameRate,
             frameRateMode = currentPlayingVideo.frameRateMode,
+            timelineNotes = timelineNotes,
+            onCreateNote = { positionMs, content ->
+                scope.launch {
+                    timelineNoteUseCase.create(
+                        videoId = currentPlayingVideo.id,
+                        positionMs = positionMs,
+                        content = content
+                    )
+                }
+            },
             onDelete = {
                 scope.launch {
                     deleteUseCase.delete(currentPlayingVideo.id)
