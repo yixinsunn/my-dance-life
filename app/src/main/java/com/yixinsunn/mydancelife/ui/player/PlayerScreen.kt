@@ -77,6 +77,7 @@ fun PlayerScreen(
     var isDragging by remember { mutableStateOf(false) }
     var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
     var loopEnabled by remember { mutableStateOf(false) }
+    var snapAToKeyframe by remember { mutableStateOf(false) }
     var aPositionMs by remember { mutableStateOf<Long?>(null) }
     var bPositionMs by remember { mutableStateOf<Long?>(null) }
     val abLoop = AbLoop(aPositionMs, bPositionMs)
@@ -199,7 +200,14 @@ fun PlayerScreen(
                 TextButton(
                     onClick = {
                         val current = positionMs
-                        aPositionMs = current
+                        aPositionMs = if (snapAToKeyframe) {
+                            player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
+                            player.seekTo(current)
+                            player.currentPosition
+                        } else {
+                            current
+                        }
+                        player.setSeekParameters(SeekParameters.EXACT)
                         val existingEnd = bPositionMs
                         if (existingEnd != null && existingEnd <= current) {
                             bPositionMs = null
@@ -226,6 +234,14 @@ fun PlayerScreen(
                     }
                 ) {
                     Text("清除AB", color = Color.White)
+                }
+                TextButton(
+                    onClick = { snapAToKeyframe = !snapAToKeyframe }
+                ) {
+                    Text(
+                        text = "A点吸附关键帧：${if (snapAToKeyframe) "开" else "关"}",
+                        color = Color.White
+                    )
                 }
                 TextButton(
                     onClick = {

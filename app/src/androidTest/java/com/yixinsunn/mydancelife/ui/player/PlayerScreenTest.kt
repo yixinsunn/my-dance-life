@@ -235,6 +235,21 @@ class PlayerScreenTest {
         composeRule.onNodeWithText("整片循环：开").assertIsDisplayed()
     }
 
+    @Test
+    fun keyframeSnapToggleReflectsState() {
+        val videoFile = copySampleVideo()
+        composeRule.setContent {
+            PlayerScreen(videoPath = videoFile.absolutePath, onBack = {})
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("播放").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithText("A点吸附关键帧：关").performClick()
+
+        composeRule.onNodeWithText("A点吸附关键帧：开").assertIsDisplayed()
+    }
+
     private fun positionMs(): Long =
         composeRule.onNodeWithTag("player-time")
             .fetchSemanticsNode()
