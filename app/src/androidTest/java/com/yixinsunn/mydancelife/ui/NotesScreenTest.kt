@@ -19,7 +19,8 @@ class NotesScreenTest {
         composeRule.setContent {
             MyDanceLifeApp(
                 videoLibraryContent = { Text("视频库占位") },
-                freeNotesContent = { Text("还没有笔记") }
+                freeNotesContent = { Text("还没有笔记") },
+                practicePlanContent = { Text("练习计划为空") }
             )
         }
 
@@ -33,7 +34,8 @@ class NotesScreenTest {
         composeRule.setContent {
             MyDanceLifeApp(
                 videoLibraryContent = { Text("视频库占位") },
-                freeNotesContent = { Text("还没有笔记") }
+                freeNotesContent = { Text("还没有笔记") },
+                practicePlanContent = { Text("练习计划为空") }
             )
         }
         composeRule.onNodeWithText("笔记").performClick()
@@ -49,7 +51,8 @@ class NotesScreenTest {
         restorationTester.setContent {
             MyDanceLifeApp(
                 videoLibraryContent = { Text("视频库占位") },
-                freeNotesContent = { Text("还没有笔记") }
+                freeNotesContent = { Text("还没有笔记") },
+                practicePlanContent = { Text("练习计划为空") }
             )
         }
         composeRule.onNodeWithText("笔记").performClick()

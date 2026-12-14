@@ -19,12 +19,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.yixinsunn.mydancelife.ui.video.VideoLibraryRoute
 import com.yixinsunn.mydancelife.ui.notes.FreeNotesRoute
+import com.yixinsunn.mydancelife.ui.plans.PlanRoute
 import androidx.compose.ui.unit.dp
 
 @Composable
 fun MyDanceLifeApp(
     videoLibraryContent: @Composable () -> Unit = { VideoLibraryRoute() },
-    freeNotesContent: @Composable () -> Unit = { FreeNotesRoute() }
+    freeNotesContent: @Composable () -> Unit = { FreeNotesRoute() },
+    practicePlanContent: @Composable () -> Unit = { PlanRoute() }
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
@@ -53,14 +55,20 @@ fun MyDanceLifeApp(
         ) {
             when (selectedTab) {
                 0 -> videoLibraryContent()
-                else -> NotesScreen(freeNotesContent = freeNotesContent)
+                else -> NotesScreen(
+                    freeNotesContent = freeNotesContent,
+                    practicePlanContent = practicePlanContent
+                )
             }
         }
     }
 }
 
 @Composable
-private fun NotesScreen(freeNotesContent: @Composable () -> Unit) {
+private fun NotesScreen(
+    freeNotesContent: @Composable () -> Unit,
+    practicePlanContent: @Composable () -> Unit
+) {
     var selectedSubTab by rememberSaveable { mutableIntStateOf(0) }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -83,7 +91,7 @@ private fun NotesScreen(freeNotesContent: @Composable () -> Unit) {
             if (selectedSubTab == 0) {
                 freeNotesContent()
             } else {
-                Text("练习计划为空")
+                practicePlanContent()
             }
         }
     }
