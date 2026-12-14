@@ -9,3 +9,4 @@
 | 2026-12-14 | C13 | SAF 多选文件选择器未接入（C13 仅交付协调器+界面，测试使用注入的 ImportSource） | 用户暂无法从系统相册选择文件；需在 C16 视频库导入入口接入 ActivityResultContracts.OpenMultipleDocuments | C16 实现时接入并做真机演练 |
 | 2026-12-14 | C16.5 | 上一条 SAF 接入问题已解决：OpenMultipleDocuments + ContentUriResolver + debug-only FileProvider；解析失败文件跳过并计入失败汇总 | 真机端到端多选导入演练留待 C24 验收 | C24 |
 | 2026-12-14 | C17 | 导入编排（复制/元数据/缩略图生成）在调用方 Main 调度器执行，缩略图生成为同步调用而非异步；存在大文件导入时 UI 卡顿/ANR 风险 | 影响导入体验与稳定性 | 交付目标达成后统一切到 Dispatchers.IO + 异步缩略图队列 |
+| 2026-12-14 | C19 | 设计中「设置页」在 IA 中不存在；隔离区入口暂挂视频库页顶部 | 入口位置与设计不一致 | 设置页设计确定后迁移入口 |

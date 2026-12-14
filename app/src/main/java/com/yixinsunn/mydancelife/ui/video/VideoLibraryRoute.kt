@@ -19,10 +19,12 @@ import com.yixinsunn.mydancelife.domain.BatchUiState
 import com.yixinsunn.mydancelife.domain.DeleteVideoUseCase
 import com.yixinsunn.mydancelife.domain.ImportSource
 import com.yixinsunn.mydancelife.domain.ImportUseCase
+import com.yixinsunn.mydancelife.domain.QuarantineManager
 import com.yixinsunn.mydancelife.domain.VideoListItem
 import com.yixinsunn.mydancelife.data.VideoEntity
 import com.yixinsunn.mydancelife.ui.import.BatchImportScreen
 import com.yixinsunn.mydancelife.ui.import.DedupeDialog
+import com.yixinsunn.mydancelife.ui.settings.QuarantineScreen
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
@@ -55,6 +57,8 @@ fun VideoLibraryRoute() {
 
     var batchState by remember { mutableStateOf<BatchUiState?>(null) }
     var pendingDelete by remember { mutableStateOf<VideoEntity?>(null) }
+    var showQuarantine by remember { mutableStateOf(false) }
+    var quarantineEntries by remember { mutableStateOf(emptyList<String>()) }
     var pendingDuplicate by remember { mutableStateOf<ImportSource?>(null) }
     var pendingDecision by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
     var importJob by remember { mutableStateOf<Job?>(null) }
@@ -92,8 +96,18 @@ fun VideoLibraryRoute() {
         }
     }
 
+    val quarantineDirectory = remember { File(app.filesDir, "quarantine") }
     val currentBatchState = batchState
-    if (currentBatchState != null) {
+    if (showQuarantine) {
+        QuarantineScreen(
+            entries = quarantineEntries,
+            onClear = {
+                QuarantineManager.clear(quarantineDirectory)
+                quarantineEntries = emptyList()
+            },
+            onBack = { showQuarantine = false }
+        )
+    } else if (currentBatchState != null) {
         BatchImportScreen(
             state = currentBatchState,
             onCancel = {
@@ -116,6 +130,10 @@ fun VideoLibraryRoute() {
             onVideoClick = {},
             onVideoLongClick = { videoId ->
                 pendingDelete = videos.find { it.id == videoId }
+            },
+            onOpenQuarantine = {
+                quarantineEntries = QuarantineManager.list(quarantineDirectory)
+                showQuarantine = true
             }
         )
     }

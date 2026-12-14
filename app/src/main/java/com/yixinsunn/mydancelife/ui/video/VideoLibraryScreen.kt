@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,7 +33,8 @@ fun VideoLibraryScreen(
     items: List<VideoListItem>,
     onImport: () -> Unit,
     onVideoClick: (Long) -> Unit,
-    onVideoLongClick: (Long) -> Unit = {}
+    onVideoLongClick: (Long) -> Unit = {},
+    onOpenQuarantine: () -> Unit = {}
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         OutlinedTextField(
@@ -53,6 +55,9 @@ fun VideoLibraryScreen(
             Text(text = "视频库", style = MaterialTheme.typography.titleLarge)
             Spacer(modifier = Modifier.width(12.dp))
             Spacer(modifier = Modifier.weight(1f))
+            TextButton(onClick = onOpenQuarantine) {
+                Text("隔离区")
+            }
             Button(onClick = onImport) {
                 Text("导入")
             }
