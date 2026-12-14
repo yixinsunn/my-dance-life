@@ -18,6 +18,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import com.yixinsunn.mydancelife.domain.TimelineNote
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -273,6 +274,27 @@ class PlayerScreenTest {
         composeRule.onNodeWithTag("video-surface").performTouchInput { swipeRight() }
 
         composeRule.waitUntil(3_000) { positionMs() > before }
+    }
+
+    @Test
+    fun rendersMarkersForTimelineNotes() {
+        val videoFile = copySampleVideo()
+        composeRule.setContent {
+            PlayerScreen(
+                videoPath = videoFile.absolutePath,
+                onBack = {},
+                timelineNotes = listOf(
+                    TimelineNote(id = 1, videoId = 1, positionMs = 2_000, content = "音乐性炸"),
+                    TimelineNote(id = 2, videoId = 1, positionMs = 5_000, content = "没接住")
+                )
+            )
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("播放").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithTag("timeline-marker-1").assertExists()
+        composeRule.onNodeWithTag("timeline-marker-2").assertExists()
     }
 
     private fun positionMs(): Long =

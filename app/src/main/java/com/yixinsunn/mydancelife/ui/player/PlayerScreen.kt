@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.view.SurfaceView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -14,7 +15,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -31,6 +35,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -56,6 +61,7 @@ import com.yixinsunn.mydancelife.domain.FrameStepPolicy
 import com.yixinsunn.mydancelife.domain.PlaybackSpeeds
 import com.yixinsunn.mydancelife.domain.SeekThrottle
 import com.yixinsunn.mydancelife.domain.SwipeSeekPolicy
+import com.yixinsunn.mydancelife.domain.TimelineNote
 import java.io.File
 import kotlinx.coroutines.delay
 
@@ -64,7 +70,8 @@ fun PlayerScreen(
     videoPath: String,
     onBack: () -> Unit,
     frameRate: Double? = null,
-    frameRateMode: String? = null
+    frameRateMode: String? = null,
+    timelineNotes: List<TimelineNote> = emptyList()
 ) {
     val context = LocalContext.current
     val player = remember(videoPath) {
@@ -322,31 +329,48 @@ fun PlayerScreen(
                     .testTag("player-time")
                     .semantics { stateDescription = positionMs.toString() }
             )
-            Slider(
-                value = if (durationMs > 0) {
-                    positionMs.toFloat() / durationMs.toFloat()
-                } else {
-                    0f
-                },
-                onValueChange = { fraction ->
-                    isDragging = true
-                    val rawPosition = (fraction * durationMs).toLong()
-                    positionMs = frameStepMs
-                        ?.let { step -> FrameStepPolicy.snapToFrame(rawPosition, step) }
-                        ?: rawPosition
-                    if (seekThrottle.shouldSeek(SystemClock.elapsedRealtime())) {
-                        player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
+            BoxWithConstraints {
+                Slider(
+                    value = if (durationMs > 0) {
+                        positionMs.toFloat() / durationMs.toFloat()
+                    } else {
+                        0f
+                    },
+                    onValueChange = { fraction ->
+                        isDragging = true
+                        val rawPosition = (fraction * durationMs).toLong()
+                        positionMs = frameStepMs
+                            ?.let { step -> FrameStepPolicy.snapToFrame(rawPosition, step) }
+                            ?: rawPosition
+                        if (seekThrottle.shouldSeek(SystemClock.elapsedRealtime())) {
+                            player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
+                            player.seekTo(positionMs)
+                        }
+                    },
+                    onValueChangeFinished = {
+                        player.setSeekParameters(SeekParameters.EXACT)
                         player.seekTo(positionMs)
+                        isDragging = false
+                    },
+                    valueRange = 0f..1f,
+                    modifier = Modifier.testTag("player-slider")
+                )
+                timelineNotes.forEach { note ->
+                    val fraction = if (durationMs > 0L) {
+                        (note.positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+                    } else {
+                        0f
                     }
-                },
-                onValueChangeFinished = {
-                    player.setSeekParameters(SeekParameters.EXACT)
-                    player.seekTo(positionMs)
-                    isDragging = false
-                },
-                valueRange = 0f..1f,
-                modifier = Modifier.testTag("player-slider")
-            )
+                    Box(
+                        modifier = Modifier
+                            .offset(x = maxWidth * fraction - 3.dp)
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(Color.Yellow)
+                            .testTag("timeline-marker-${note.id}")
+                    )
+                }
+            }
             Row {
                 Button(
                     onClick = {
