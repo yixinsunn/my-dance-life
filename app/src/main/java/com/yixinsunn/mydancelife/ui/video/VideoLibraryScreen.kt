@@ -1,5 +1,6 @@
 package com.yixinsunn.mydancelife.ui.video
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
@@ -65,6 +66,24 @@ fun VideoLibraryScreen(
     var renamingAlbum by remember { mutableStateOf<Album?>(null) }
     var deletingAlbum by remember { mutableStateOf<Album?>(null) }
     var newAlbumName by remember { mutableStateOf("") }
+
+    BackHandler(
+        enabled = onBack != null ||
+            showCreateAlbum ||
+            showAlbumManager ||
+            subAlbumParent != null ||
+            renamingAlbum != null ||
+            deletingAlbum != null
+    ) {
+        when {
+            deletingAlbum != null -> deletingAlbum = null
+            renamingAlbum != null -> renamingAlbum = null
+            subAlbumParent != null -> subAlbumParent = null
+            showAlbumManager -> showAlbumManager = false
+            showCreateAlbum -> showCreateAlbum = false
+            else -> onBack?.invoke()
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Box(

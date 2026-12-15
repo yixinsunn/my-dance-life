@@ -12,17 +12,14 @@ import com.yixinsunn.mydancelife.domain.FreeNote
 import com.yixinsunn.mydancelife.domain.LatestCoroutineLauncher
 import com.yixinsunn.mydancelife.domain.NoteSearchUseCase
 import com.yixinsunn.mydancelife.domain.NoteSearchResults
-import com.yixinsunn.mydancelife.domain.Plan
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
 
 @Composable
-fun FreeNotesRoute() {
+fun FreeNotesRoute(
+    onPlanClick: (Long) -> Unit = {}
+) {
     val app = LocalContext.current.applicationContext as App
     val useCase = remember { FreeNoteUseCase(app.database.freeNoteDao()) }
     val notesFlow = remember { useCase.observeAll() }
@@ -36,7 +33,6 @@ fun FreeNotesRoute() {
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<NoteSearchResults?>(null) }
     var pendingEdit by remember { mutableStateOf<FreeNote?>(null) }
-    var planDetail by remember { mutableStateOf<Plan?>(null) }
 
     if (searching) {
         NotesSearchScreen(
@@ -63,7 +59,11 @@ fun FreeNotesRoute() {
                 searching = false
             },
             planResults = results?.plans.orEmpty(),
-            onPlanClick = { id -> planDetail = results?.plans?.find { it.id == id } }
+            onPlanClick = { id ->
+                searchLauncher.cancel()
+                searching = false
+                onPlanClick(id)
+            }
         )
     } else {
         FreeNotesScreen(
@@ -79,22 +79,6 @@ fun FreeNotesRoute() {
             },
             pendingEditNote = pendingEdit,
             onPendingEditConsumed = { pendingEdit = null }
-        )
-    }
-
-    planDetail?.let { plan ->
-        AlertDialog(
-            onDismissRequest = { planDetail = null },
-            title = { Text(plan.title) },
-            text = {
-                Column {
-                    Text("${plan.priority.label} · ${plan.status.label}")
-                    Text(plan.detail.text.ifBlank { "（无详情）" })
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { planDetail = null }) { Text("关闭") }
-            }
         )
     }
 }

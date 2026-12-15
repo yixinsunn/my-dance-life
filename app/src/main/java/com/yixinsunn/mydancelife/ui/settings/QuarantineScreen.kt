@@ -1,5 +1,6 @@
 package com.yixinsunn.mydancelife.ui.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +28,10 @@ fun QuarantineScreen(
     onBack: () -> Unit
 ) {
     var showConfirm by remember { mutableStateOf(false) }
+
+    BackHandler {
+        if (showConfirm) showConfirm = false else onBack()
+    }
 
     Column(
         modifier = Modifier

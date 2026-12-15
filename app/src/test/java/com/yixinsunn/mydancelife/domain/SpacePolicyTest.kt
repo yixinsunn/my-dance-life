@@ -27,4 +27,11 @@ class SpacePolicyTest {
     fun rejectsNonPositiveRequiredBytes() {
         assertFalse(SpacePolicy.canImport(requiredBytes = 0, availableBytes = 10_000 * mb))
     }
+
+    @Test
+    fun safImportAccountsForCacheAndTargetCopies() {
+        assertTrue(SpacePolicy.canImportFromSaf(500 * mb, 1_100 * mb))
+        assertFalse(SpacePolicy.canImportFromSaf(500 * mb, 1_099 * mb))
+        assertFalse(SpacePolicy.canImportFromSaf(500 * mb, 626 * mb))
+    }
 }

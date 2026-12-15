@@ -1,5 +1,6 @@
 package com.yixinsunn.mydancelife.ui.import
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +20,10 @@ fun BatchImportScreen(
     onCancel: () -> Unit,
     onDone: () -> Unit
 ) {
+    BackHandler {
+        if (state.finished) onDone() else onCancel()
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()

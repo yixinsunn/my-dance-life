@@ -1,5 +1,6 @@
 package com.yixinsunn.mydancelife.ui.tags
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +38,10 @@ fun TagManagementScreen(
     var newTagName by remember { mutableStateOf("") }
     var renamingTag by remember { mutableStateOf<Tag?>(null) }
     var renameDraft by remember { mutableStateOf("") }
+
+    BackHandler {
+        if (renamingTag != null) renamingTag = null else onBack()
+    }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

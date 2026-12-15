@@ -2,7 +2,9 @@ package com.yixinsunn.mydancelife.ui.plans
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -237,5 +239,38 @@ class PlanScreenTest {
         composeRule.onNodeWithText("101/100").assertExists()
         composeRule.onNodeWithText("保存").assertIsNotEnabled()
         assertNull(createdTitle)
+    }
+
+    @Test
+    fun focusedPlanOpensMatchingPlanDetailForEditing() {
+        val planC = planB.copy(
+            id = 3,
+            title = "周日 cypher",
+            detail = RichTextModel("音乐性练习", emptyList()),
+            sortOrder = 2.0
+        )
+        var consumed = false
+        composeRule.setContent {
+            PlanScreen(
+                plans = listOf(planA, planB, planC),
+                onCreate = {},
+                onPriorityChange = { _, _ -> },
+                onStatusChange = { _, _ -> },
+                onReorder = {},
+                onDelete = {},
+                onUpdate = { _, _, _ -> },
+                focusedPlanId = 3L,
+                onFocusConsumed = { consumed = true }
+            )
+        }
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithTag("plan-edit-title")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeRule.onNodeWithTag("plan-edit-title").assertTextContains("周日 cypher")
+        composeRule.onNodeWithTag("rich-text-input").assertTextContains("音乐性练习")
+        assertTrue(consumed)
     }
 }

@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -21,7 +22,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import com.yixinsunn.mydancelife.domain.TimelineNote
+import com.yixinsunn.mydancelife.data.KeyframeResolver
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -442,6 +445,29 @@ class PlayerScreenTest {
     }
 
     @Test
+    fun noteListJumpSeeksToNoteAndClosesDialog() {
+        val videoFile = copySampleVideo()
+        composeRule.setContent {
+            PlayerScreen(
+                videoPath = videoFile.absolutePath,
+                onBack = {},
+                timelineNotes = listOf(
+                    TimelineNote(id = 7, videoId = 1, positionMs = 5_000, content = "音乐性炸")
+                )
+            )
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("播放").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithText("笔记列表").performClick()
+        composeRule.onNodeWithTag("timeline-note-jump-7").performClick()
+
+        composeRule.waitUntil(5_000) { positionMs() in 4_000L..6_000L }
+        composeRule.onNodeWithText("笔记列表").assertExists()
+    }
+
+    @Test
     fun startsAtRequestedPositionForTimelineDeepLink() {
         val videoFile = copySampleVideo()
         composeRule.setContent {
@@ -449,11 +475,49 @@ class PlayerScreenTest {
                 videoPath = videoFile.absolutePath,
                 onBack = {},
                 startPositionMs = 5_000L,
-                autoPlay = true
+                autoPlay = false
             )
         }
 
-        composeRule.waitUntil(5_000) { positionMs() >= 4_000L }
+        composeRule.waitUntil(5_000) { positionMs() in 4_000L..6_000L }
+    }
+
+    @Test
+    fun keyframeSnapUpdatesAPositionToNearestSyncFrame() {
+        val videoFile = copySampleVideo()
+        composeRule.setContent {
+            PlayerScreen(
+                videoPath = videoFile.absolutePath,
+                onBack = {},
+                frameRate = 30.0,
+                startPositionMs = 1_000L,
+                autoPlay = false
+            )
+        }
+        composeRule.waitUntil(5_000) { positionMs() >= 900L }
+        composeRule.onNodeWithText("下一帧").performClick()
+        composeRule.waitUntil(5_000) { positionMs() > 1_000L }
+        val positionBeforeA = positionMs()
+        val expectedSync = KeyframeResolver.closestSyncFrameMs(
+            videoFile.absolutePath,
+            positionBeforeA
+        )
+        assertNotNull(expectedSync)
+
+        composeRule.onNodeWithText("A点吸附关键帧：关").performClick()
+        composeRule.onNodeWithText("设置A").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithTag("ab-a-position")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+
+        val actualA = composeRule.onNodeWithTag("ab-a-position")
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.StateDescription]
+            .toLong()
+        assertEquals(expectedSync, actualA)
+        assertTrue("吸附后 A 点应离开原始精确位置", actualA != positionBeforeA)
     }
 
     private fun positionMs(): Long =

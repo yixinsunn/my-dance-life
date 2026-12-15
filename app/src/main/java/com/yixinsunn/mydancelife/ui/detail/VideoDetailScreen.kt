@@ -1,11 +1,14 @@
 package com.yixinsunn.mydancelife.ui.detail
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -60,6 +63,7 @@ fun VideoDetailScreen(
     onRemoveFromAlbum: (Long) -> Unit = {},
     onSaveGlobalNote: suspend (RichTextModel) -> Unit = {},
     onCreateTag: (String) -> Unit = {},
+    onTimelineNoteClick: (TimelineNote) -> Unit = {},
     tagFeedback: String? = null
 ) {
     var showTagDialog by remember { mutableStateOf(false) }
@@ -68,6 +72,15 @@ fun VideoDetailScreen(
     var newTagName by remember { mutableStateOf("") }
     var latestNoteModel by remember(initialGlobalNote) { mutableStateOf(initialGlobalNote) }
     val scope = rememberCoroutineScope()
+
+    BackHandler {
+        when {
+            showNoteDialog -> showNoteDialog = false
+            showAlbumDialog -> showAlbumDialog = false
+            showTagDialog -> showTagDialog = false
+            else -> onBack()
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -131,10 +144,16 @@ fun VideoDetailScreen(
             Text("暂无时间轴笔记")
         } else {
             detail.timelineNotes.forEach { note ->
-                Row {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onTimelineNoteClick(note) }
+                        .testTag("timeline-note-${note.id}")
+                ) {
                     Text(DurationFormatter.format(note.positionMs))
                     Text(" · ")
-                    Text(note.content)
+                    Text(note.content, modifier = Modifier.weight(1f))
+                    Text("跳转", color = MaterialTheme.colorScheme.primary)
                 }
             }
         }

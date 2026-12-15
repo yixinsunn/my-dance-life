@@ -13,6 +13,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -24,11 +26,13 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun MyDanceLifeApp(
-    videoLibraryContent: @Composable () -> Unit = { VideoLibraryRoute() },
-    freeNotesContent: @Composable () -> Unit = { FreeNotesRoute() },
-    practicePlanContent: @Composable () -> Unit = { PlanRoute() }
+    videoLibraryContent: (@Composable () -> Unit)? = null,
+    freeNotesContent: (@Composable () -> Unit)? = null,
+    practicePlanContent: (@Composable () -> Unit)? = null
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedNotesSubTab by rememberSaveable { mutableIntStateOf(0) }
+    var pendingPlanId by remember { mutableStateOf<Long?>(null) }
 
     Scaffold(
         bottomBar = {
@@ -54,10 +58,36 @@ fun MyDanceLifeApp(
                 .padding(innerPadding)
         ) {
             when (selectedTab) {
-                0 -> videoLibraryContent()
+                0 -> if (videoLibraryContent != null) {
+                    videoLibraryContent()
+                } else {
+                    VideoLibraryRoute()
+                }
                 else -> NotesScreen(
-                    freeNotesContent = freeNotesContent,
-                    practicePlanContent = practicePlanContent
+                    selectedSubTab = selectedNotesSubTab,
+                    onSubTabSelected = { selectedNotesSubTab = it },
+                    freeNotesContent = {
+                        if (freeNotesContent != null) {
+                            freeNotesContent()
+                        } else {
+                            FreeNotesRoute(
+                                onPlanClick = { planId ->
+                                    pendingPlanId = planId
+                                    selectedNotesSubTab = 1
+                                }
+                            )
+                        }
+                    },
+                    practicePlanContent = {
+                        if (practicePlanContent != null) {
+                            practicePlanContent()
+                        } else {
+                            PlanRoute(
+                                focusedPlanId = pendingPlanId,
+                                onFocusConsumed = { pendingPlanId = null }
+                            )
+                        }
+                    }
                 )
             }
         }
@@ -66,21 +96,21 @@ fun MyDanceLifeApp(
 
 @Composable
 private fun NotesScreen(
+    selectedSubTab: Int,
+    onSubTabSelected: (Int) -> Unit,
     freeNotesContent: @Composable () -> Unit,
     practicePlanContent: @Composable () -> Unit
 ) {
-    var selectedSubTab by rememberSaveable { mutableIntStateOf(0) }
-
     Column(modifier = Modifier.fillMaxSize()) {
         TabRow(selectedTabIndex = selectedSubTab) {
             Tab(
                 selected = selectedSubTab == 0,
-                onClick = { selectedSubTab = 0 },
+                onClick = { onSubTabSelected(0) },
                 text = { Text("笔记") }
             )
             Tab(
                 selected = selectedSubTab == 1,
-                onClick = { selectedSubTab = 1 },
+                onClick = { onSubTabSelected(1) },
                 text = { Text("练习计划") }
             )
         }

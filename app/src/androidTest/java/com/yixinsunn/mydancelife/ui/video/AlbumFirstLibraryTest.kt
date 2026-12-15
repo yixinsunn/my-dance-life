@@ -2,7 +2,6 @@ package com.yixinsunn.mydancelife.ui.video
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -10,6 +9,7 @@ import com.yixinsunn.mydancelife.App
 import com.yixinsunn.mydancelife.MainActivity
 import com.yixinsunn.mydancelife.data.AlbumEntity
 import com.yixinsunn.mydancelife.data.VideoEntity
+import com.yixinsunn.mydancelife.waitForText
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
@@ -48,18 +48,14 @@ class AlbumFirstLibraryTest {
                     )
                 )
             }
-            composeRule.waitUntil(5_000) {
-                composeRule.onAllNodesWithText(albumName).fetchSemanticsNodes().isNotEmpty()
-            }
+            composeRule.waitForText(albumName)
             composeRule.waitForIdle()
 
             composeRule.onNodeWithText(albumName).assertIsDisplayed()
             composeRule.onNodeWithText(videoName).assertDoesNotExist()
 
             composeRule.onNodeWithText("全部视频").performClick()
-            composeRule.waitUntil(5_000) {
-                composeRule.onAllNodesWithText(videoName).fetchSemanticsNodes().isNotEmpty()
-            }
+            composeRule.waitForText(videoName)
             composeRule.onNodeWithText(videoName).assertIsDisplayed()
         } finally {
             runBlocking {

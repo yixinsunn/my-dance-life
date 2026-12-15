@@ -100,6 +100,30 @@ class ContentUriResolverTest {
         assertEquals("bin", resolved.first().file.extension)
     }
 
+    @Test
+    fun rejectsSafCopyWhenCacheAndTargetCopiesCannotBothFit() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val source = File(context.cacheDir, "space-check.mp4").apply {
+            writeBytes(ByteArray(2048))
+        }
+        val uri = FileProvider.getUriForFile(
+            context,
+            "com.yixinsunn.mydancelife.debug.fileprovider",
+            source
+        )
+        val before = importCacheFiles(context)
+        val resolver = ContentUriResolver(
+            context,
+            availableBytesProvider = { 100L * 1024 * 1024 }
+        )
+
+        val resolved = resolver.resolve(listOf(uri))
+        val error = runCatching { resolved.first().file }.exceptionOrNull()
+
+        assertTrue(error is InsufficientSpaceException)
+        assertEquals(before, importCacheFiles(context))
+    }
+
     private fun importCacheFiles(context: Context): Set<String> =
         context.cacheDir.listFiles()
             ?.filter { it.name.startsWith("import-") }

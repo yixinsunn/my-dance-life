@@ -168,6 +168,34 @@
 - 既有 Lint warnings、中文文案资源化、无障碍/暗色、死代码清理；文件删除/移动按约束等待用户确认。
 - Activity 级完整主链路 E2E、500MB/4K/HEVC/MOV 真机端到端验收和 16 条手工正反例复验。
 
+## QA 第十一轮交付阻断项修复（2026-12-15）
+
+| 优先级 | 项 | 修复 | 验证证据 |
+|---|---|---|---|
+| P0 | 时间轴笔记不能直接点击跳转播放 | 视频详情页时间轴笔记行支持点击跳转；播放器笔记列表增加“跳转”按钮、精确 seek 并更新播放位置；路由传递 `pendingSeekMs` | `VideoDetailScreenTest#timelineNoteClickReportsPositionTarget`、`PlayerScreenTest#noteListJumpSeeksToNoteAndClosesDialog`、`PlayerScreenTest#startsAtRequestedPositionForTimelineDeepLink`、`TimelineNoteNavigationActivityTest#timelineNoteClickInDetailOpensPlayerAtNotePosition`（先红后绿） |
+| P1 | 练习计划搜索结果只弹只读对话框 | 笔记子 Tab 状态上移到 `MyDanceLifeApp`；`FreeNotesRoute` 点击计划回调导航到练习计划 Tab；`PlanScreen` 定位对应计划并打开其编辑内容 | `PlanScreenTest#focusedPlanOpensMatchingPlanDetailForEditing`、`PlanSearchNavigationActivityTest#planSearchHitNavigatesToMatchingPlanInPracticeTab`（先红后绿）；`NotesScreenTest`、`AppNavigationTest` 回归通过 |
+| P1 | 系统返回键/全面屏手势直接退出 Activity | 为播放器、视频详情、双搜索、设置、标签、隔离区、视频库相簿内容页、批量导入补齐 `BackHandler`，弹窗优先关闭 | `SystemBackNavigationTest` 9/9（先红后绿，含批量导入页单独红灯复核） |
+| P1 | SAF 导入空间检查未计入缓存副本，未知大小先复制后检查 | 新增 `SpacePolicy.canImportFromSaf` 同时覆盖缓存副本与目标副本；`ContentUriResolver` 分块检查剩余空间并清理半成品；`VideoLibraryRoute` 映射 `INSUFFICIENT_SPACE` | `SpacePolicyTest#safImportAccountsForCacheAndTargetCopies`、`ContentUriResolverTest#rejectsSafCopyWhenCacheAndTargetCopiesCannotBothFit`（先红后绿）；构建与全量回归通过 |
+| P1/P2 | A 点关键帧吸附立即读取异步 seek 结果，未保证落到关键帧 | 新增 `KeyframeResolver` 使用 `MediaExtractor` 找最近同步帧；IO 线程解析后回主线程操作 ExoPlayer；显示 A 点位置 | `KeyframeResolverTest` 2 项、`PlayerScreenTest#keyframeSnapUpdatesAPositionToNearestSyncFrame`（先红后绿；期间修复了 ExoPlayer 后台线程访问问题） |
+| P2 | 正常库启动初期 Flow 为空时可能短暂暴露恢复入口 | 新增 `DatabaseContentProbe` 直接查询内容；`RestoreGate.evaluate` 支持 `contentLoaded`；设置页打开/从隔离区返回/恢复后刷新并带世代号防乱序 | `RestoreGateTest#unavailableWhileDatabaseContentIsStillLoading`、`DatabaseContentProbeTest` 5 项（先红后绿）；`RestoreGateIntegrationTest`、`RestoreFailureFeedbackTest` 回归通过并清理遗留测试数据 |
+| P2 | 全量 instrumentation 首次运行出现 4 项 Compose 宿主间歇失败 | 新增 `ComposeTestWaits`，等待根节点时捕获未挂载异常并重试；Activity/关键 Compose 测试统一使用；仍以 5 秒超时失败 | 连续两轮全量真机 instrumentation：`210/210`、`210/210`，0 failures / 0 skipped |
+
+**本轮 fresh 验证**：
+
+- JVM 单元测试：`147/147` 通过（0 failures / 0 errors / 0 skipped）。
+- 真机 instrumentation（PLA-AL10 / HarmonyOS 4.3）：连续两轮全量 `210/210` 通过（0 failures / 0 errors / 0 skipped）。
+- `:app:assembleDebug :app:assembleRelease`：成功。
+- `:app:lintDebug :app:lintRelease --rerun-tasks --no-parallel`：0 errors；debug 2 warnings、release 3 warnings（均为既有非阻断资源/图标 warning）。
+- Release APK：8.6 MB，SHA-256 `6e1144d6a74196336e03cf47938bb1e2780864e1ec090c96fc80bde3765cb91e`；`apksigner` v2 签名有效（RSA 4096），无网络权限。
+- 最终 release APK 已通过 `adb install` 安装至真机；`adb shell am start -W` 冷启动 `Status: ok / LaunchState: COLD / TotalTime: 282ms`，进程存活、`MainActivity` 为当前焦点，logcat 无 `FATAL EXCEPTION`。
+
+**剩余非阻断项（未在本次改动中扩大范围）**：
+
+- 既有 Lint warnings（`mipmap-anydpi-v26` 冗余目录、未使用 `R.string.app_ready`、缺少 monochrome 图标）；未使用资源清理涉及删除操作，等待用户明确同意。
+- 方案设计 v1.4 中搜索结果的“摘要高亮”和“时间轴命中按视频聚合”仍与当前逐条展示实现存在差异，属于此前标注但未确认的展示假设，未擅自修改。
+- 标签/相簿管理弹窗在极大数量下未做滚动；`positionMs` 负值、视频 `originalName` 超长、空自由笔记、搜索超长、标签并发创建、损坏备份相簿环等 P2/P3 边界校验仍可后续加固。
+- 500MB/4K/HEVC/MOV、VFR/高帧率真实播放与逐帧精度的多规格人工素材验收仍需继续保留；自动化现有素材为 `sample.mp4` 与 500MB 复制测试。
+
 ## QA 第十轮交付阻断项收敛（2026-12-15）
 
 | 项 | 修复 | 验证证据 |

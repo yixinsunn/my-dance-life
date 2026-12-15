@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -18,6 +19,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -47,13 +49,30 @@ fun PlanScreen(
     onStatusChange: (Long, PlanStatus) -> Unit,
     onReorder: (List<Long>) -> Unit,
     onDelete: (Long) -> Unit,
-    onUpdate: (Long, String, RichTextModel) -> Unit = { _, _, _ -> }
+    onUpdate: (Long, String, RichTextModel) -> Unit = { _, _, _ -> },
+    focusedPlanId: Long? = null,
+    onFocusConsumed: () -> Unit = {}
 ) {
     var showCreate by remember { mutableStateOf(false) }
     var newTitle by remember { mutableStateOf("") }
     var editingPlan by remember { mutableStateOf<Plan?>(null) }
     var editTitle by remember { mutableStateOf("") }
     var editDetail by remember { mutableStateOf(RichTextModel("", emptyList())) }
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(focusedPlanId, plans) {
+        val targetId = focusedPlanId ?: return@LaunchedEffect
+        val index = plans.indexOfFirst { it.id == targetId }
+        if (index >= 0) {
+            listState.animateScrollToItem(index)
+            val plan = plans[index]
+            editingPlan = plan
+            editTitle = plan.title
+            editDetail = plan.detail
+        }
+        onFocusConsumed()
+    }
+
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -67,7 +86,7 @@ fun PlanScreen(
         if (plans.isEmpty()) {
             Text("还没有练习计划", modifier = Modifier.padding(top = 24.dp))
         } else {
-            LazyColumn {
+            LazyColumn(state = listState) {
                 items(plans, key = { it.id }) { plan ->
                     var dragY by remember { mutableFloatStateOf(0f) }
                     var itemHeightPx by remember { mutableIntStateOf(0) }

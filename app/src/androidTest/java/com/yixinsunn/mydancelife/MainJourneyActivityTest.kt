@@ -2,7 +2,6 @@ package com.yixinsunn.mydancelife
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -75,25 +74,17 @@ class MainJourneyActivityTest {
                     )
                 )
             }
-            composeRule.waitUntil(5_000) {
-                composeRule.onAllNodesWithText(albumName).fetchSemanticsNodes().isNotEmpty()
-            }
+            composeRule.waitForText(albumName)
             composeRule.onNodeWithText(albumName).performClick()
-            composeRule.waitUntil(5_000) {
-                composeRule.onAllNodesWithText(videoName).fetchSemanticsNodes().isNotEmpty()
-            }
+            composeRule.waitForText(videoName)
             composeRule.onNodeWithText(videoName).performClick()
             composeRule.onNodeWithText("视频详情").assertIsDisplayed()
             composeRule.onNodeWithText("返回").performClick()
 
             composeRule.onNodeWithText("笔记").performClick()
-            composeRule.waitUntil(5_000) {
-                composeRule.onAllNodesWithText(noteText).fetchSemanticsNodes().isNotEmpty()
-            }
+            composeRule.waitForText(noteText)
             composeRule.onNodeWithText("练习计划").performClick()
-            composeRule.waitUntil(5_000) {
-                composeRule.onAllNodesWithText(planTitle).fetchSemanticsNodes().isNotEmpty()
-            }
+            composeRule.waitForText(planTitle)
             composeRule.onNodeWithText(planTitle).assertIsDisplayed()
         } finally {
             runBlocking {

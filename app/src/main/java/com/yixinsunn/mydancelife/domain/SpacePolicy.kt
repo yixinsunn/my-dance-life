@@ -13,4 +13,9 @@ object SpacePolicy {
         return availableBytes >= requiredWithMargin &&
             availableBytes - requiredBytes >= DB_RESERVE_BYTES
     }
+
+    fun canImportFromSaf(requiredBytes: Long, availableBytes: Long): Boolean {
+        if (requiredBytes <= 0 || availableBytes <= requiredBytes) return false
+        return canImport(requiredBytes, availableBytes - requiredBytes)
+    }
 }

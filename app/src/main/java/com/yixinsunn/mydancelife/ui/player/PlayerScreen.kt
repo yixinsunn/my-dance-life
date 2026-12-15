@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.annotation.OptIn
+import androidx.activity.compose.BackHandler
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -79,6 +80,7 @@ import com.yixinsunn.mydancelife.domain.PlaybackLoopResetPolicy
 import com.yixinsunn.mydancelife.domain.PlayerPollingPolicy
 import com.yixinsunn.mydancelife.domain.SeekThrottle
 import com.yixinsunn.mydancelife.data.FramePreviewCache
+import com.yixinsunn.mydancelife.data.KeyframeResolver
 import com.yixinsunn.mydancelife.domain.SwipeSeekPolicy
 import com.yixinsunn.mydancelife.domain.TimelineNote
 import com.yixinsunn.mydancelife.ui.video.DeleteVideoDialog
@@ -144,6 +146,24 @@ fun PlayerScreen(
     val frameStepMs = FrameStepPolicy.stepMs(frameRate)
     val isVfr = frameRateMode == "VFR"
     val framePositionCache = remember { FramePositionCache(capacity = 10) }
+
+    BackHandler {
+        when {
+            showDeleteConfirm -> showDeleteConfirm = false
+            showNoteDialog -> showNoteDialog = false
+            showNoteList -> showNoteList = false
+            editingNote != null -> editingNote = null
+            else -> onBack()
+        }
+    }
+
+    fun jumpToNote(note: TimelineNote) {
+        player.setSeekParameters(SeekParameters.EXACT)
+        player.seekTo(note.positionMs)
+        positionMs = note.positionMs
+        shownNoteIds.remove(note.id)
+        showNoteList = false
+    }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -385,17 +405,30 @@ fun PlayerScreen(
                 TextButton(
                     onClick = {
                         val current = positionMs
-                        aPositionMs = if (snapAToKeyframe) {
-                            player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
-                            player.seekTo(current)
-                            player.currentPosition
+                        if (snapAToKeyframe) {
+                            aPositionMs = null
+                            uiScope.launch {
+                                val snapped = withContext(Dispatchers.IO) {
+                                    KeyframeResolver.closestSyncFrameMs(videoPath, current)
+                                } ?: current
+                                withContext(Dispatchers.Main.immediate) {
+                                    aPositionMs = snapped
+                                    player.setSeekParameters(SeekParameters.EXACT)
+                                    player.seekTo(snapped)
+                                    positionMs = snapped
+                                    val existingEnd = bPositionMs
+                                    if (existingEnd != null && existingEnd <= snapped) {
+                                        bPositionMs = null
+                                    }
+                                }
+                            }
                         } else {
-                            current
-                        }
-                        player.setSeekParameters(SeekParameters.EXACT)
-                        val existingEnd = bPositionMs
-                        if (existingEnd != null && existingEnd <= current) {
-                            bPositionMs = null
+                            aPositionMs = current
+                            player.setSeekParameters(SeekParameters.EXACT)
+                            val existingEnd = bPositionMs
+                            if (existingEnd != null && existingEnd <= current) {
+                                bPositionMs = null
+                            }
                         }
                     }
                 ) {
@@ -439,6 +472,15 @@ fun PlayerScreen(
                         color = Color.White
                     )
                 }
+            }
+            aPositionMs?.let { position ->
+                Text(
+                    text = "A点：${DurationFormatter.format(position)}",
+                    color = Color.White,
+                    modifier = Modifier
+                        .testTag("ab-a-position")
+                        .semantics { stateDescription = position.toString() }
+                )
             }
             if (abLoop.isActive) {
                 Text("A-B 循环中", color = Color.Green)
@@ -607,6 +649,12 @@ fun PlayerScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(DurationFormatter.format(note.positionMs))
                                 Text(note.content)
+                            }
+                            TextButton(
+                                onClick = { jumpToNote(note) },
+                                modifier = Modifier.testTag("timeline-note-jump-${note.id}")
+                            ) {
+                                Text("跳转")
                             }
                             if (onUpdateNote != null) {
                                 TextButton(onClick = {

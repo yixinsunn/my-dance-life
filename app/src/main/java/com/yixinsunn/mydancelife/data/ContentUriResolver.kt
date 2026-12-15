@@ -2,15 +2,24 @@ package com.yixinsunn.mydancelife.data
 
 import android.content.Context
 import android.net.Uri
+import android.os.StatFs
 import android.provider.OpenableColumns
 import com.yixinsunn.mydancelife.domain.ImportSource
+import com.yixinsunn.mydancelife.domain.SpacePolicy
 import java.io.File
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class ContentUriResolver(private val context: Context) {
+class InsufficientSpaceException : IOException("存储空间不足")
+
+class ContentUriResolver(
+    private val context: Context,
+    private val availableBytesProvider: () -> Long = {
+        StatFs(context.cacheDir.path).availableBytes
+    }
+) {
 
     suspend fun resolve(uris: List<Uri>): List<ImportSource> = withContext(Dispatchers.IO) {
         uris.map { uri -> createSource(uri) }
@@ -26,15 +35,25 @@ class ContentUriResolver(private val context: Context) {
         val displayName = metadata?.displayName
             ?.takeIf { it.isNotBlank() }
             ?: "video-${UUID.randomUUID()}.mp4"
+        val declaredSizeBytes = metadata?.sizeBytes
         return ImportSource(
             displayName = displayName,
-            declaredSizeBytes = metadata?.sizeBytes
+            declaredSizeBytes = declaredSizeBytes
         ) {
-            copyToCache(uri, displayName)
+            copyToCache(uri, displayName, declaredSizeBytes)
         }
     }
 
-    private fun copyToCache(uri: Uri, displayName: String): File {
+    private fun copyToCache(
+        uri: Uri,
+        displayName: String,
+        declaredSizeBytes: Long?
+    ): File {
+        if (declaredSizeBytes != null &&
+            !SpacePolicy.canImportFromSaf(declaredSizeBytes, availableBytesProvider())
+        ) {
+            throw InsufficientSpaceException()
+        }
         val rawExtension = displayName
             .substringAfterLast('.', "")
             .lowercase()
@@ -43,13 +62,24 @@ class ContentUriResolver(private val context: Context) {
             ?: if (rawExtension.isBlank()) "mp4" else "bin"
         val cacheFile = File(context.cacheDir, "import-${UUID.randomUUID()}.$extension")
         try {
-            val copied = context.contentResolver.openInputStream(uri)?.use { input ->
+            context.contentResolver.openInputStream(uri)?.use { input ->
                 cacheFile.outputStream().use { output ->
-                    input.copyTo(output)
+                    val buffer = ByteArray(1024 * 1024)
+                    var copied = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        if (read == 0) continue
+                        val nextCopied = copied + read
+                        val availableAfterChunk = availableBytesProvider() - read
+                        if (!SpacePolicy.canImport(nextCopied, availableAfterChunk)) {
+                            throw InsufficientSpaceException()
+                        }
+                        output.write(buffer, 0, read)
+                        copied = nextCopied
+                    }
                 }
-                true
-            } ?: false
-            if (!copied) throw IOException("无法打开文件")
+            } ?: throw IOException("无法打开文件")
             return cacheFile
         } catch (throwable: Throwable) {
             cacheFile.delete()

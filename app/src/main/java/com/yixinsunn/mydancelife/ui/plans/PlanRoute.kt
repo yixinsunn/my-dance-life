@@ -13,14 +13,20 @@ import com.yixinsunn.mydancelife.domain.RichTextModel
 import kotlinx.coroutines.launch
 
 @Composable
-fun PlanRoute() {
+fun PlanRoute(
+    focusedPlanId: Long? = null,
+    onFocusConsumed: () -> Unit = {}
+) {
     val app = LocalContext.current.applicationContext as App
     val useCase = remember { PlanUseCase(app.database.planDao()) }
-    val plans by remember { useCase.observeAll() }.collectAsState(initial = emptyList())
+    val plansState by remember { useCase.observeAll() }.collectAsState(initial = null)
+    val plans = plansState.orEmpty()
     val scope = rememberCoroutineScope()
 
     PlanScreen(
         plans = plans,
+        focusedPlanId = if (plansState != null) focusedPlanId else null,
+        onFocusConsumed = onFocusConsumed,
         onCreate = { title ->
             scope.launch { useCase.create(title, RichTextModel("", emptyList())) }
         },

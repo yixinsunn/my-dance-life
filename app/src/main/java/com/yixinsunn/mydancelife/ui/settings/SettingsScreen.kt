@@ -1,5 +1,6 @@
 package com.yixinsunn.mydancelife.ui.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,8 @@ fun SettingsScreen(
     onBack: () -> Unit,
     restoreMessage: String? = null
 ) {
+    BackHandler(onBack = onBack)
+
     Column(
         modifier = Modifier
             .fillMaxSize()

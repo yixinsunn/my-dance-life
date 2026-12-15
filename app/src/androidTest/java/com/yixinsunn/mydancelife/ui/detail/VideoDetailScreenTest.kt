@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.yixinsunn.mydancelife.domain.Album
 import com.yixinsunn.mydancelife.domain.Tag
@@ -146,5 +147,23 @@ class VideoDetailScreenTest {
 
         composeRule.onNodeWithText("时间轴笔记").assertIsDisplayed()
         composeRule.onNodeWithText("没接住").assertIsDisplayed()
+    }
+
+    @Test
+    fun timelineNoteClickReportsPositionTarget() {
+        val note = TimelineNote(id = 7, videoId = 1, positionMs = 39_000, content = "没接住")
+        var clicked: TimelineNote? = null
+        composeRule.setContent {
+            VideoDetailScreen(
+                detail = detail.copy(timelineNotes = listOf(note)),
+                onBack = {},
+                onPlay = {},
+                onTimelineNoteClick = { clicked = it }
+            )
+        }
+
+        composeRule.onNodeWithTag("timeline-note-7").performScrollTo().performClick()
+
+        assertEquals(note, clicked)
     }
 }

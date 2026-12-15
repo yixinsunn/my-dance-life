@@ -1,5 +1,6 @@
 package com.yixinsunn.mydancelife.ui.notes
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,8 @@ fun NotesSearchScreen(
     planResults: List<Plan> = emptyList(),
     onPlanClick: (Long) -> Unit = {}
 ) {
+    BackHandler(onBack = onBack)
+
     Column(
         modifier = Modifier
             .fillMaxSize()

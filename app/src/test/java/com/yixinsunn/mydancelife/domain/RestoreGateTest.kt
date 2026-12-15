@@ -39,4 +39,16 @@ class RestoreGateTest {
 
         assertEquals(RestoreAvailability.Unavailable.Checking, gate)
     }
+
+    @Test
+    fun unavailableWhileDatabaseContentIsStillLoading() {
+        val gate = RestoreGate.evaluate(
+            databaseHealthy = true,
+            hasAnyContent = false,
+            hasBackup = true,
+            contentLoaded = false
+        )
+
+        assertEquals(RestoreAvailability.Unavailable.Checking, gate)
+    }
 }

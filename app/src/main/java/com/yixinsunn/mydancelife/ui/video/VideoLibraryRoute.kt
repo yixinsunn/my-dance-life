@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.yixinsunn.mydancelife.App
 import com.yixinsunn.mydancelife.data.ContentUriResolver
+import com.yixinsunn.mydancelife.data.DatabaseContentProbe
 import com.yixinsunn.mydancelife.data.RoomImportVideoStore
 import com.yixinsunn.mydancelife.data.RoomRestoreVideoStore
 import com.yixinsunn.mydancelife.data.MetadataRestorer
@@ -72,6 +73,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.yixinsunn.mydancelife.data.DatabaseFactory
 import com.yixinsunn.mydancelife.data.DatabasePromoter
+import com.yixinsunn.mydancelife.data.InsufficientSpaceException
 import com.yixinsunn.mydancelife.data.RestoreResult
 import com.yixinsunn.mydancelife.domain.DatabaseRecoveryCoordinator
 import com.yixinsunn.mydancelife.ui.settings.RestoreAction
@@ -238,6 +240,25 @@ private fun VideoLibraryContent(app: App) {
     var importJob by remember { mutableStateOf<Job?>(null) }
     var restoreMessage by remember { mutableStateOf<String?>(null) }
     var deleteMessage by remember { mutableStateOf<String?>(null) }
+    var restoreContentLoaded by remember { mutableStateOf(false) }
+    var restoreHasAnyContent by remember { mutableStateOf(false) }
+    var restoreCheckGeneration by remember { mutableStateOf(0) }
+
+    fun refreshRestoreState() {
+        val generation = ++restoreCheckGeneration
+        restoreContentLoaded = false
+        scope.launch {
+            val hasAnyContent = withContext(Dispatchers.IO) {
+                DatabaseContentProbe.hasAnyContent(app.database)
+            }
+            withContext(Dispatchers.Main.immediate) {
+                if (generation == restoreCheckGeneration) {
+                    restoreHasAnyContent = hasAnyContent
+                    restoreContentLoaded = true
+                }
+            }
+        }
+    }
 
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -247,9 +268,9 @@ private fun VideoLibraryContent(app: App) {
                 val sources = resolver.resolve(uris)
                 if (sources.isNotEmpty()) {
                     val coordinator = BatchImportCoordinator(
-                        importOne = { source, allowDuplicate ->
+                        importOne = importOne@{ source, allowDuplicate ->
                             val declaredSize = source.declaredSizeBytes
-                            if (declaredSize != null && !SpacePolicy.canImport(
+                            if (declaredSize != null && !SpacePolicy.canImportFromSaf(
                                     declaredSize,
                                     StatFs(app.filesDir.path).availableBytes
                                 )
@@ -258,21 +279,22 @@ private fun VideoLibraryContent(app: App) {
                             } else {
                                 val sourceFile = try {
                                     withContext(Dispatchers.IO) { source.file }
+                                } catch (_: InsufficientSpaceException) {
+                                    return@importOne ImportResult.Failure(
+                                        ImportFailureReason.INSUFFICIENT_SPACE,
+                                        "存储空间不足，无法缓存待导入视频"
+                                    )
                                 } catch (_: Throwable) {
-                                    null
-                                }
-                                if (sourceFile == null) {
-                                    ImportResult.Failure(
+                                    return@importOne ImportResult.Failure(
                                         ImportFailureReason.COPY_FAILED,
                                         "无法读取文件"
                                     )
-                                } else {
-                                    importUseCase.import(
-                                        source = sourceFile,
-                                        originalName = source.displayName,
-                                        allowDuplicate = allowDuplicate
-                                    )
                                 }
+                                importUseCase.import(
+                                    source = sourceFile,
+                                    originalName = source.displayName,
+                                    allowDuplicate = allowDuplicate
+                                )
                             }
                         },
                         duplicateDecision = { source ->
@@ -418,6 +440,10 @@ private fun VideoLibraryContent(app: App) {
             onRemoveFromAlbum = { albumId ->
                 scope.launch { albumUseCase.removeVideoFromAlbum(currentSelectedVideo.id, albumId) }
             },
+            onTimelineNoteClick = { note ->
+                pendingSeekMs = note.positionMs
+                playingVideo = currentSelectedVideo
+            },
             onSaveGlobalNote = { model ->
                 globalNoteUseCase.save(currentSelectedVideo.id, model)
             },
@@ -475,12 +501,9 @@ private fun VideoLibraryContent(app: App) {
             quarantineCount = QuarantineManager.list(quarantineDirectory).size,
             restoreAvailability = RestoreGate.evaluate(
                 databaseHealthy = databaseHealthy,
-                hasAnyContent = allVideos.isNotEmpty() ||
-                    albums.isNotEmpty() ||
-                    allTags.isNotEmpty() ||
-                    freeNotes.isNotEmpty() ||
-                    plans.isNotEmpty(),
-                hasBackup = backupDirectory.listFiles()?.isNotEmpty() == true
+                hasAnyContent = restoreHasAnyContent,
+                hasBackup = backupDirectory.listFiles()?.isNotEmpty() == true,
+                contentLoaded = restoreContentLoaded
             ),
             onOpenQuarantine = {
                 quarantineEntries = QuarantineManager.list(quarantineDirectory)
@@ -503,6 +526,7 @@ private fun VideoLibraryContent(app: App) {
                         RestoreResult.NoBackup -> "没有可用的元数据备份"
                         is RestoreResult.Failure -> result.reason
                     }
+                    refreshRestoreState()
                 }
             },
             onBack = { showSettings = false },
@@ -517,6 +541,7 @@ private fun VideoLibraryContent(app: App) {
             },
             onBack = {
                 showQuarantine = false
+                refreshRestoreState()
                 showSettings = true
             }
         )
@@ -548,7 +573,10 @@ private fun VideoLibraryContent(app: App) {
             onVideoLongClick = { videoId ->
                 pendingDelete = allVideos.find { it.id == videoId }
             },
-            onOpenSettings = { showSettings = true },
+            onOpenSettings = {
+                refreshRestoreState()
+                showSettings = true
+            },
             albumOverview = selectedAlbumId == null,
             albums = albums.map { Album(it.id, it.name, it.parentId, it.sortOrder) },
             selectedAlbumId = selectedAlbumId,
